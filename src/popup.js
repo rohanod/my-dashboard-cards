@@ -1,20 +1,23 @@
 import { html, css, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { MdsTileCard } from "./tile.js";
-import { MdsCard, NA, domain, num, deg, cap } from "./base.js";
-import { changes } from "./data.js";
+import { MdsCard, NA, ago, domain, num, deg, cap } from "./base.js";
+import { changes, kelvin } from "./data.js";
 import "./charts.js";
+import "./wheel.js";
 
 const RANGES = [[24, "24 hours"], [72, "3 days"], [168, "7 days"]];
 const SWITCH = new Set(["light", "switch", "fan", "humidifier", "input_boolean", "automation", "siren"]);
 const COPY = ["card", "ink", "temp", "line", "font", "radius"], HUES = ["yellow", "orange", "red", "green", "blue", "teal", "pink", "purple"];
+
+const css3 = (rgb) => `rgb(${rgb.join(" ")})`;
 
 /**
  * What a card opens first: its controls and history, with a button to Home Assistant's own dialog.
  * It lives in <home-assistant>, where state icons find their data, but outside the view, so it copies the theme values of the card that opened it.
  */
 export class MdsPopup extends MdsTileCard {
-  static properties = { ...MdsTileCard.properties, _hours: { state: true }, _log: { state: true } };
+  static properties = { ...MdsTileCard.properties, _hours: { state: true }, _log: { state: true }, _tab: { state: true }, _live: { state: true }, _favs: { state: true } };
   static styles = [...MdsTileCard.styles, css`
     :host { display: contents; container-type: normal; }
     dialog { width: min(440px, calc(100vw - 32px)); max-width: none; max-height: min(780px, calc(100dvh - 48px)); padding: 0; border: 0; border-radius: var(--_radius); background: var(--_card); color: var(--_ink); font: 400 14px/1.4 var(--_font); overflow: auto; overscroll-behavior: contain; }
@@ -28,7 +31,15 @@ export class MdsPopup extends MdsTileCard {
     .sheet mds-slider { --slide: var(--accent); --dot: var(--_on-accent); }
     .sheet .btn { min-height: 48px; border-radius: 24px; font-size: 14px; font-weight: 500; } .sheet .btn:not(:disabled):active { border-radius: 16px; }
     .sheet .step { height: 48px; border-radius: 24px; } .sheet .step .btn ha-icon { width: 36px; height: 36px; border-radius: 18px; }
-    .lamps { display: grid; gap: 12px; } .lamp { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .lamp > :last-child { grid-column: 1 / -1; } .lamp .p { color: var(--_sub); font-variant-numeric: tabular-nums; }
+    .light { display: grid; justify-items: center; gap: 20px; } .light .num { font-size: 44px; }
+    .stage { width: 132px; height: min(280px, 38dvh); } .stage.round { width: min(280px, 38dvh); }
+    /* The level is filled with the colour the lamp gives; warmth is the scale itself, so only its handle moves. */
+    .stage mds-slider { --slide: var(--lamp); --slide-on: var(--lamp); --track: color-mix(in srgb, var(--lamp) 20%, var(--_well)); --dot: rgb(0 0 0 / 0.55); }
+    .stage.warm mds-slider { --slide: transparent; --track: var(--warm); }
+    .modes { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 30px; background: var(--_well); } .modes .bar { width: 1px; height: 24px; background: color-mix(in srgb, var(--_ink) 16%, transparent); }
+    .sheet .modes .btn { flex: none; width: 48px; background: none; } .sheet .modes .btn.is { background: var(--accent); }
+    .mode i { width: 26px; height: 26px; border-radius: 13px; forced-color-adjust: none; } .mode.color i { background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)), conic-gradient(from 90deg, #f00, #f0f, #00f, #0ff, #0f0, #ff0, #f00); } .mode.temp i { background: var(--warm); }
+    .favs { display: grid; grid-template-columns: repeat(4, 44px); gap: 12px 16px; } .fav { width: 44px; height: 44px; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); forced-color-adjust: none; } .fav:active { scale: 0.94; }
     .graphs { display: grid; gap: 8px; --tray: var(--_well); } .graphs mds-graph-card { --mds-card: var(--tray); --mds-radius: 20px; }
     dl, ul { margin: 0; } dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; } dl > div + div { border-top: 1px solid var(--_well); } dt { color: var(--_sub); } dd { margin: 0; text-align: end; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     @media (max-width: 600px) { dialog { width: 100%; max-height: calc(100dvh - 40px); margin-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; } .sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); } }
@@ -71,14 +82,17 @@ export class MdsPopup extends MdsTileCard {
       changes(this.hass, s.entity_id).then((l) => { this._log = l; }).catch(() => { this._log = []; });
     }
   }
-  firstUpdated() { this.renderRoot.querySelector("dialog").showModal(); }
+  firstUpdated() {
+    this.renderRoot.querySelector("dialog").showModal();
+    if (domain(this._config.entity) === "light") this.hass.callWS({ type: "config/entity_registry/get", entity_id: this._config.entity }).then((e) => { this._favs = e?.options?.light?.favorite_colors; }).catch(() => {}); // not in the registry: defaults
+  }
 
   render() {
     const c = this._config, s = this.st(), d = domain(c.entity), na = !s || NA.has(s.state), name = this.name(s), k = s ? this.look(s, d, na) : { cls: "", sub: "Not found" };
     return html`<dialog class=${c.accent ?? k.accent ?? "blue"} aria-labelledby="h" @close=${this.#closed} @click=${(e) => { if (e.target === e.currentTarget) this.#close(); }}><div class="sheet ${k.cls ? "live" : ""}">
-      <header><span class="chip">${this.icon(s, k.icon)}</span><div class="tx"><h2 id="h" tabindex="-1" autofocus>${name}</h2><div class="s1">${c.items ? `${c.items.length} open` : k.value !== undefined ? this.text(s) : k.sub}</div></div><button class="info" aria-label="Close" @click=${this.#close}><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></header>
+      <header><span class="chip">${this.icon(s, k.icon)}</span><div class="tx"><h2 id="h" tabindex="-1" autofocus>${name}</h2><div class="s1">${c.items ? `${c.items.length} open` : k.value !== undefined ? this.text(s) : d === "light" && !na ? ago(s.last_changed, this.hass.language) : k.sub}</div></div><button class="info" aria-label="Close" @click=${this.#close}><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></header>
       ${na ? nothing : this.#body(s, d, name)}
-      <button class="btn" @click=${() => this.#native()}>Open in Home Assistant<ha-icon icon="mdi:open-in-new" aria-hidden="true"></ha-icon></button></div></dialog>`;
+      <button class="btn" @click=${() => this.#native()}>More info<ha-icon icon="mdi:open-in-new" aria-hidden="true"></ha-icon></button></div></dialog>`;
   }
 
   #body(s, d, name) {
@@ -88,14 +102,12 @@ export class MdsPopup extends MdsTileCard {
       const o = this.st(c.secondary_entity);
       return this.#graphs([id, ...(o && num(o.state) !== null ? [o.entity_id] : [])]);
     }
-    const climate = d === "climate" ? s : this.st(c.climate), lamps = d === "light" ? (c.lights ?? a.entity_id ?? []).map((i) => this.st(i)).filter((x) => x && x.entity_id !== id) : [];
+    if (d === "light") return this.#light(s, name);
     return html`
       ${SWITCH.has(d) ? html`<div class="ctl"><button class="btn ${s.state === "on" ? "is" : ""}" @click=${() => this.toggle()}><ha-icon icon="mdi:power" aria-hidden="true"></ha-icon>${s.state === "on" ? "Turn off" : "Turn on"}</button></div>` : nothing}
       ${d === "climate" ? nothing : this.control(s, d, name)}
-      ${d === "light" && a.supported_color_modes?.includes("color_temp") && a.min_color_temp_kelvin ? this.#warmth(s, name) : nothing}
       ${d === "media_player" && a.supported_features & 4 ? html`<section><h3>Volume</h3><mds-slider label="Volume of ${name}" .value=${Math.round((a.volume_level ?? 0) * 100)} @set=${(e) => this.call(id, "volume_set", { volume_level: e.detail.value / 100 })}></mds-slider></section>` : nothing}
-      ${lamps.length > 1 ? html`<section><h3>Lamps</h3><div class="lamps">${lamps.map((l) => this.#lamp(l))}</div></section>` : nothing}
-      ${climate && !NA.has(climate.state) ? html`<section><h3>Target temperature</h3>${this.control(climate, "climate", this.name(climate))}</section>${this.#graphs([climate.entity_id])}` : nothing}
+      ${d === "climate" ? html`<section><h3>Target temperature</h3>${this.control(s, d, name)}</section>${this.#graphs([id])}` : nothing}
       ${d === "weather" ? this.#facts([["Feels like", num(a.apparent_temperature) !== null && deg(a.apparent_temperature)], ["Humidity", a.humidity != null && a.humidity + "%"], ["Wind", a.wind_speed != null && `${a.wind_speed} ${a.wind_speed_unit ?? ""}`], ["Pressure", a.pressure != null && `${a.pressure} ${a.pressure_unit ?? ""}`], ["UV index", a.uv_index]]) : nothing}
       ${d === "update" ? this.#facts([["Installed", a.installed_version], ["Available", a.latest_version], ["Notes", a.release_summary]]) : nothing}
       ${this._log?.length ? html`<section><h3>Last changes</h3>${this.#facts(this._log.map((x) => [this.#when(x.t), this.hass.formatEntityState?.(s, x.s) ?? cap(x.s)]))}</section>` : nothing}`;
@@ -109,13 +121,32 @@ export class MdsPopup extends MdsTileCard {
     return html`<section><div class="ctl grp" role="group" aria-label="Period" style="margin-bottom:8px">${RANGES.map(([h, l]) => html`<button class="btn ${h === this._hours ? "is" : ""}" aria-pressed=${String(h === this._hours)} @click=${() => { this._hours = h; }}>${l}</button>`)}</div>
       <div class="graphs">${ids.map((id) => { const dc = domain(id) === "climate" ? "temperature" : this.st(id).attributes.device_class; return keyed(id + this._hours, html`<mds-graph-card .hass=${this.hass} .conf=${{ entity: id, hours: this._hours, details: false, name: dc ? cap(dc) : this.name(this.st(id)) }}></mds-graph-card>`); })}</div></section>`;
   }
-  #warmth(s, name) {
-    const a = s.attributes;
-    return html`<section><h3>Warm to cool</h3><mds-slider label="Colour temperature of ${name}" unit=" K" min=${a.min_color_temp_kelvin} max=${a.max_color_temp_kelvin} step="100" .value=${a.color_temp_kelvin ?? a.min_color_temp_kelvin} ?disabled=${s.state !== "on"} @set=${(e) => this.call(s.entity_id, "turn_on", { color_temp_kelvin: e.detail.value })}></mds-slider></section>`;
+  /** Like Home Assistant's own light panel: one control for the whole lamp or group, with a tab for level, colour and warmth. */
+  #light(s, name) {
+    const a = s.attributes, id = s.entity_id, on = s.state === "on", modes = a.supported_color_modes ?? [], dims = modes.some((m) => m !== "onoff");
+    const color = modes.some((m) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(m)), temp = modes.includes("color_temp") && a.min_color_temp_kelvin, tab = this._tab ?? "level";
+    const pct = Math.round((a.brightness ?? 0) / 2.55), lo = a.min_color_temp_kelvin, hi = a.max_color_temp_kelvin, k = a.color_temp_kelvin;
+    const send = (data, last) => { const n = Date.now(); if (!last && n - (this._last ?? 0) < 300) return; this._last = n; return data.brightness_pct === 0 ? this.call(id, "turn_off") : this.call(id, "turn_on", data); };
+    const live = (key) => ({ slide: (e) => { this._live = e.detail.value; send({ [key]: e.detail.value }); }, set: (e) => { this._live = undefined; send({ [key]: e.detail.value }, true); } });
+    const l = live("brightness_pct"), t = live("color_temp_kelvin"), c = live("hs_color"), show = this._live;
+    const big = tab === "temp" ? (show ?? k ? `${show ?? k} K` : "Colour") : tab === "color" ? "Colour" : show !== undefined ? (show ? show + "%" : "Off") : on ? (dims ? pct + "%" : "On") : "Off";
+    const mode = (key, label, icon) => html`<button class="btn mode ${key} ${tab === key ? "is" : ""}" aria-label=${label} aria-pressed=${String(tab === key)} @click=${() => { this._tab = key; this._live = undefined; }}>${icon ? html`<ha-icon .icon=${icon} aria-hidden="true"></ha-icon>` : html`<i></i>`}</button>`;
+    const warm = `linear-gradient(to top, ${[0, 0.25, 0.5, 0.75, 1].map((f) => css3(kelvin(lo + (hi - lo) * f))).join(", ")})`;
+    const lampColor = on && a.rgb_color ? css3(a.rgb_color) : "var(--accent)";
+    return html`<div class="light" style="--lamp:${lampColor};--warm:${temp ? warm : "none"}">
+      <div class="num">${big}</div>
+      ${!dims ? nothing : tab === "color" ? html`<div class="stage round"><mds-wheel label=${name} .value=${a.hs_color ?? [0, 0]} @slide=${c.slide} @set=${c.set}></mds-wheel></div>`
+        : tab === "temp" ? html`<div class="stage warm"><mds-slider vertical label="Colour temperature of ${name}" unit=" K" min=${lo} max=${hi} step="50" .value=${k ?? Math.round((lo + hi) / 2)} @slide=${t.slide} @set=${t.set}></mds-slider></div>`
+        : html`<div class="stage"><mds-slider vertical label="Brightness of ${name}" .value=${pct} ?off=${!on} @slide=${l.slide} @set=${l.set}></mds-slider></div>`}
+      <div class="modes"><button class="btn mode" aria-label="${on ? "Turn off" : "Turn on"} ${name}" @click=${() => this.toggle()}><ha-icon icon="mdi:power" aria-hidden="true"></ha-icon></button>
+        ${color || temp ? html`<span class="bar" aria-hidden="true"></span>${mode("level", "Brightness", "mdi:brightness-6")}${color ? mode("color", "Colour") : nothing}${temp ? mode("temp", "Colour temperature") : nothing}` : nothing}</div>
+      ${color || temp ? html`<div class="favs" role="group" aria-label="Favourite colours">${this.#favs(a, color, temp).map((f, i) => { const data = f.color_temp_kelvin ? { color_temp_kelvin: f.color_temp_kelvin } : f; return html`<button class="fav" aria-label=${f.color_temp_kelvin ? f.color_temp_kelvin + " kelvin" : `Colour ${i + 1}`} style="background:${f.color_temp_kelvin ? css3(kelvin(f.color_temp_kelvin)) : f.hs_color ? `hsl(${f.hs_color[0]} 100% ${100 - f.hs_color[1] / 2}%)` : css3((f.rgb_color ?? f.rgbw_color ?? f.rgbww_color).slice(0, 3))}" @click=${() => send(data, true)}></button>`; })}</div>` : nothing}</div>`;
   }
-  #lamp(s) {
-    const name = s.attributes.friendly_name ?? s.entity_id, on = s.state === "on", dims = s.attributes.supported_color_modes?.some((m) => m !== "onoff"), p = Math.round((s.attributes.brightness ?? 0) / 2.55);
-    return html`<div class="lamp"><span>${name}</span><span class="p">${NA.has(s.state) ? "Unavailable" : on ? (dims ? p + "%" : "On") : "Off"}</span>${NA.has(s.state) ? html`<span></span>` : dims ? this.control(s, "light", name) : html`<button class="btn ${on ? "is" : ""}" @click=${() => this.toggle(s.entity_id)}>Turn ${on ? "off" : "on"}</button>`}</div>`;
+  /** Your favourites from Home Assistant, or the same defaults it shows. */
+  #favs(a, color, temp) {
+    if (this._favs?.length) return this._favs;
+    const lo = a.min_color_temp_kelvin, hi = a.max_color_temp_kelvin;
+    return [...(temp ? [0, 1, 2, 3].map((i) => ({ color_temp_kelvin: Math.round(lo + ((hi - lo) * i) / 3) })) : []), ...(color ? [[127, 172, 255], [215, 150, 255], [255, 158, 243], [255, 110, 84]].map((rgb_color) => ({ rgb_color })) : [])];
   }
 }
 if (!customElements.get("mds-popup")) customElements.define("mds-popup", MdsPopup);

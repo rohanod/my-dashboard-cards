@@ -54,7 +54,7 @@ export class MdsRoomCard extends MdsCard {
   get #level() { const s = this.st(); return s?.state === "on" ? Math.max(1, Math.round((s.attributes.brightness ?? 255) / 2.55)) : 0; }
   get #limits() { return [this._config.temp_min ?? 16, this._config.temp_max ?? 26]; }
   #open() { return this._config.path ? this.go(this._config.path) : this.details(); }
-  details(id = this._config.entity) { const { lights, climate } = this._config; super.details(id, id === this._config.entity ? { lights, climate, icon: this._config.icon ?? "mdi:sofa-outline", accent: this._config.accent ?? "purple" } : undefined); }
+  details(id = this._config.entity) { super.details(id, id === this._config.entity ? { icon: this._config.icon ?? "mdi:sofa-outline", accent: this._config.accent ?? "purple" } : undefined); }
   #light(v, extra) { return v ? this.call(this._config.entity, "turn_on", { brightness_pct: v, ...extra }) : this.call(this._config.entity, "turn_off"); }
   #heat(v) { return this.call(this._config.climate, "set_temperature", { temperature: v }); }
 

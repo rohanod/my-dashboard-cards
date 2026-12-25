@@ -113,7 +113,7 @@ export class MdsCard extends LitElement {
     toast("");
     // the last argument stops Home Assistant from adding its own error message to ours
     try { await this.hass.callService(d, s, { ...data, ...(id && { entity_id: id }) }, undefined, false); return true; }
-    catch { this.renderRoot.querySelectorAll("mds-slider").forEach((x) => x.release()); toast(`${(id && this.st(id)?.attributes.friendly_name) || "Home Assistant"} did not respond. Check that it is online, then try again.`); return false; }
+    catch { this.renderRoot.querySelectorAll("mds-slider, mds-wheel").forEach((x) => x.release()); toast(`${(id && this.st(id)?.attributes.friendly_name) || "Home Assistant"} did not respond. Check that it is online, then try again.`); return false; }
   }
   toggle(id = this._config.entity) {
     const s = this.st(id);

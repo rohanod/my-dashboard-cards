@@ -6,10 +6,10 @@ try { CSS.registerProperty({ name: "--mds-p", syntax: "<number>", inherits: true
 /**
  * <mds-slider>: 40 px track. The native range input carries keyboard and screen reader support;
  * the pointer is handled here, because iOS only lets you drag the thumb of a native range.
- * Vertical movement scrolls the page. Events: "slide" while dragging, "set" once at the end.
+ * Vertical movement scrolls the page. With `vertical` it stands up and has a bar for a handle. Events: "slide" while dragging, "set" once at the end.
  */
 export class MdsSlider extends LitElement {
-  static properties = { value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number }, label: {}, unit: {}, off: { type: Boolean, reflect: true }, disabled: { type: Boolean, reflect: true }, _drag: { state: true }, _sent: { state: true } };
+  static properties = { value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number }, label: {}, unit: {}, off: { type: Boolean, reflect: true }, disabled: { type: Boolean, reflect: true }, vertical: { type: Boolean, reflect: true }, _drag: { state: true }, _sent: { state: true } };
   static styles = css`
     * { box-sizing: border-box; }
     :host { flex: 1; min-width: 0; display: block; height: 40px; position: relative; touch-action: pan-y; cursor: pointer; }
@@ -25,6 +25,9 @@ export class MdsSlider extends LitElement {
     :host([off]) .box.drag { --track: color-mix(in srgb, var(--tone) 18%, var(--accent)); --slide: var(--slide-on, #fff); --dot: var(--ink-on); }
     .n { bottom: calc(100% + 8px); left: clamp(26px, var(--x) + 17px, 100% - 26px); translate: -50% 0; padding: 4px 10px; border-radius: 13px; background: var(--_ink); color: var(--_card); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .box:dir(rtl) .n { left: auto; right: clamp(26px, var(--x) + 17px, 100% - 26px); translate: 50% 0; }
+    :host([vertical]) { height: 100%; touch-action: none; } :host([vertical]) .box { border-radius: 36px; overflow: hidden; --x: calc((100% - 28px) * var(--mds-p)); }
+    :host([vertical]) .in { inset: auto 0 0; width: auto; height: calc(28px + var(--x)); border-radius: 0; } :host([vertical]) .n { display: none; }
+    :host([vertical]) .h { top: auto; inset-inline-start: calc(50% - 28px); bottom: calc(12px + var(--x)); width: 56px; height: 4px; border-radius: 2px; }
     @media (prefers-reduced-motion: no-preference) {
       .box { transition: --mds-p 450ms cubic-bezier(0.2, 0, 0, 1), background-color 200ms ease-out; } .box.drag { transition: --mds-p 130ms ease-out, background-color 200ms ease-out; }
       /* Off: fill and dot go back together, and the fill is gone before it arrives. On: both run up from zero. */
@@ -57,8 +60,8 @@ export class MdsSlider extends LitElement {
     if (e.button > 0 || this.disabled || this.#stop) return;
     const box = this.getBoundingClientRect(), id = e.pointerId, touch = e.pointerType === "touch", rtl = getComputedStyle(this).direction === "rtl";
     const v0 = this._sent ?? (this.off ? this.min : this.value ?? this.min);
-    let moving = !touch && !begin;
-    const at = (ev) => this.snap(begin ? v0 + (((rtl ? -1 : 1) * (ev.clientX - e.clientX)) / (box.width - 34)) * (this.max - this.min) : this.min + (((rtl ? box.right - ev.clientX : ev.clientX - box.left) - 17) / (box.width - 34)) * (this.max - this.min));
+    let moving = this.vertical || (!touch && !begin);
+    const at = (ev) => this.vertical ? this.snap(this.min + ((box.bottom - ev.clientY - 14) / (box.height - 28)) * (this.max - this.min)) : this.snap(begin ? v0 + (((rtl ? -1 : 1) * (ev.clientX - e.clientX)) / (box.width - 34)) * (this.max - this.min) : this.min + (((rtl ? box.right - ev.clientX : ev.clientX - box.left) - 17) / (box.width - 34)) * (this.max - this.min));
     const slide = (ev) => { const v = at(ev); if (v !== this._drag) { this._drag = v; this.#emit("slide", v); } };
     const move = (ev) => { if (ev.pointerId !== id) return; 
       if (!moving) {
@@ -80,11 +83,11 @@ export class MdsSlider extends LitElement {
     };
     this.#stop = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); this.#stop = undefined; };
     addEventListener("pointermove", move); addEventListener("pointerup", end); addEventListener("pointercancel", end);
-    if (!touch && !begin) slide(e);
+    if (moving) slide(e);
   }
   render() {
     const held = this._drag ?? this._sent, v = held ?? (this.off ? this.min : this.value ?? this.min), p = (v - this.min) / (this.max - this.min || 1);
-    return html`<input type="range" aria-label=${this.label} aria-valuetext=${this.off ? "Off" : v + this.unit} min=${this.min} max=${this.max} step=${this.step} .value=${String(v)} ?disabled=${this.disabled} @change=${(e) => { e.stopPropagation(); this.#set(+e.target.value); }}>
+    return html`<input type="range" aria-label=${this.label} aria-orientation=${this.vertical ? "vertical" : "horizontal"} aria-valuetext=${this.off ? "Off" : v + this.unit} min=${this.min} max=${this.max} step=${this.step} .value=${String(v)} ?disabled=${this.disabled} @change=${(e) => { e.stopPropagation(); this.#set(+e.target.value); }}>
       <div class="box ${held === undefined ? "" : "drag"} ${this._drag === undefined ? "" : "live"}" style="--mds-p:${Math.min(1, Math.max(0, p))}"><span class="in"></span><span class="h"></span>${this._drag === undefined ? "" : html`<span class="n" aria-hidden="true">${v}${this.unit}</span>`}</div>`;
   }
 }

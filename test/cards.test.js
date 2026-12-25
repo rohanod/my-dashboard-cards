@@ -152,3 +152,23 @@ test("sliding and popups can be turned off", async () => {
   }
   expect(calls).toEqual([]);
 });
+test("a light's popup controls the whole group at once, with colour and warmth", async () => {
+  calls.length = 0;
+  const g = state("light.g", "on", { brightness: 128, entity_id: ["light.x", "light.y"], supported_color_modes: ["color_temp", "hs"], min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500, color_temp_kelvin: 3000, hs_color: [30, 60], rgb_color: [255, 180, 107], friendly_name: "Ceiling" });
+  const c = await mount("mds-room-card", { entity: "light.g", lights: ["light.x", "light.y"] }, hass(g, lamp("on", 1)));
+  c.details();
+  const p = document.querySelector("mds-popup"), $ = (s) => p.renderRoot.querySelector(s), wait = () => new Promise((r) => setTimeout(r, 0)); await p.updateComplete;
+  expect(p.renderRoot.querySelectorAll("mds-slider").length).toBe(1); expect($(".num").textContent).toBe("50%");
+  $(".mode.color").click(); await p.updateComplete;
+  $("mds-wheel").dispatchEvent(new CustomEvent("set", { detail: { value: [200, 80] } })); await wait();
+  $(".mode.temp").click(); await p.updateComplete; expect($(".num").textContent).toBe("3000 K");
+  $("mds-slider").dispatchEvent(new CustomEvent("set", { detail: { value: 4000 } })); await wait();
+  $(".fav").click(); await wait();
+  expect(calls.map((x) => x[2])).toEqual([{ hs_color: [200, 80], entity_id: "light.g" }, { color_temp_kelvin: 4000, entity_id: "light.g" }, { color_temp_kelvin: 2200, entity_id: "light.g" }]);
+  p.remove();
+});
+test("white light has the right colour", async () => {
+  const { kelvin } = await import("../src/data.js");
+  const [r, , b] = kelvin(2200); expect(r).toBe(255); expect(b).toBeLessThan(80);
+  const cool = kelvin(9000); expect(cool[2]).toBe(255); expect(cool[0]).toBeLessThan(230);
+});

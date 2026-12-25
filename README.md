@@ -100,7 +100,7 @@ Every option is on by default, and in the visual editor.
 
 ## Popups
 
-Cards open their own popup first: controls, single lamps, colour temperature, history for 24 hours, 3 or 7 days, or the last changes of a door or lock. A button in it opens Home Assistant's own dialog. To skip ours, set `tap_action: {action: more-info}` on a tile. A temperature tile with `secondary_entity: sensor.humidity` shows both histories.
+Cards open their own popup first: controls, history for 24 hours, 3 or 7 days, or the last changes of a door or lock. Its **More info** button opens Home Assistant's own dialog. To skip ours, set `tap_action: {action: more-info}` on a tile. Lights get one tall slider with the colour of the lamp, a colour wheel, a warm to cool scale and your favourite colours. A temperature tile with `secondary_entity: sensor.humidity` shows both histories.
 
 ## Theme
 

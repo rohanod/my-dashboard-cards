@@ -38,6 +38,12 @@ export async function changes(hass, id, hours = 168, max = 5) {
   return (r[id] ?? []).filter((p, i, l) => i && p.s !== l[i - 1].s && !["unavailable", "unknown"].includes(p.s)).map((p) => ({ t: p.lc ?? p.lu, s: p.s })).slice(-max).reverse();
 }
 
+/** The colour of white light at a temperature, as [r, g, b]. Tanner Helland's approximation. */
+export function kelvin(k) {
+  const t = k / 100, c = (v) => Math.round(Math.max(0, Math.min(255, v)));
+  return [t <= 66 ? 255 : c(329.7 * (t - 60) ** -0.1332), c(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -0.0755), t >= 66 ? 255 : t <= 19 ? 0 : c(138.52 * Math.log(t - 10) - 305.04)];
+}
+
 /** Smooth path through points already in pixels. Monotone, so it never overshoots a reading. */
 export function path(p) {
   if (p.length < 2) return "";
