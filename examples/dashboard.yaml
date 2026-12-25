@@ -1,0 +1,46 @@
+# A small dashboard with every card. Replace the entities with your own.
+views:
+  - title: Home
+    path: home
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:mds-header-card
+            weather: weather.home
+            person: person.me
+          - type: custom:mds-room-card
+            entity: light.living_room
+            climate: climate.living_room
+            name: Living room
+            icon: mdi:sofa-outline
+            accent: purple
+            grid_options: {columns: 6, rows: 3}
+          - type: custom:mds-room-card
+            entity: light.bedroom
+            name: Bedroom
+            icon: mdi:bed-outline
+            accent: blue
+            slide_climate: false      # any gesture can be turned off
+            grid_options: {columns: 6, rows: 3}
+          - {type: custom:mds-tile-card, entity: light.desk_lamp}
+          - {type: custom:mds-tile-card, entity: sensor.temperature, secondary_entity: sensor.humidity}
+          - {type: custom:mds-tile-card, entity: fan.bedroom}
+          - {type: custom:mds-tile-card, entity: lock.front_door}
+          - type: custom:mds-row-card
+            title: Updates
+            icon: mdi:package-up
+            secondary: "{{ states.update | selectattr('state', 'eq', 'on') | list | count }} waiting"
+            tap_action: {action: navigate, navigation_path: /config/updates}
+      - type: grid
+        cards:
+          - {type: custom:mds-weather-card, entity: weather.home}
+          - {type: custom:mds-graph-card, entity: sensor.temperature, name: Temperature}
+          - type: custom:mds-progress-card
+            entity: sensor.printer_status
+            progress: sensor.printer_progress
+            remaining: sensor.printer_remaining_time
+            name: 3D printer
+          - {type: custom:mds-list-card, kind: batteries, max: 5}
+          - {type: custom:mds-list-card, kind: todo, entity: todo.shopping_list}

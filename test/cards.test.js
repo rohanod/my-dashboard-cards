@@ -1,0 +1,154 @@
+import { expect, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+GlobalRegistrator.register();
+const { buckets, path, scale } = await import("../src/data.js");
+const { ago } = await import("../src/base.js");
+await import("../src/index.js");
+
+const calls = [];
+const state = (id, s, attributes = {}) => ({ entity_id: id, state: s, attributes, last_changed: new Date().toISOString() });
+const hass = (...list) => ({ language: "en", states: Object.fromEntries(list.map((s) => [s.entity_id, s])), entities: {}, callWS: async () => ({}), callService: async (...a) => { calls.push(a.slice(0, 3)); }, connection: { subscribeMessage: async () => () => {} } });
+async function mount(type, config, h) {
+  const c = document.createElement(type);
+  c.setConfig({ type: "custom:" + type, ...config }); c.hass = h;
+  document.body.append(c); await c.updateComplete;
+  return c;
+}
+const text = (c) => c.shadowRoot.textContent.replace(/\s+/g, " ").trim();
+const lamp = (s, b) => state("light.a", s, { brightness: b, supported_color_modes: ["brightness"], friendly_name: "Lamp" });
+
+test("history becomes time-weighted means, with gaps for unavailable", () => {
+  const pts = [{ t: -50, v: 10 }, { t: 300, v: 20 }, { t: 900, v: NaN }, { t: 1200, v: 30 }];
+  expect(buckets(pts, 0, 1800)).toEqual([{ t: 0, v: 15 }, { t: 600, v: 20 }, { t: 1200, v: 30 }]);
+  expect(buckets([{ t: 0, v: NaN }], 0, 600)).toEqual([]);
+});
+test("a flat day draws a flat line in the middle", () => {
+  const p = scale([{ t: 0, v: 20 }, { t: 1, v: 20 }], 100, 40);
+  expect(p.map((q) => q.y)).toEqual([20, 20]);
+  expect(path(p)).not.toContain("NaN");
+});
+test("ages read naturally", () => { expect(ago(new Date(Date.now() - 7200000), "en")).toContain("2 hr"); });
+
+test("a lamp switches on tap, and off goes out without a transition", async () => {
+  calls.length = 0;
+  const c = await mount("mds-tile-card", { entity: "light.a" }, hass(lamp("on", 128)));
+  expect(text(c)).toContain("Lamp50%");
+  await c.toggle();
+  expect(calls).toEqual([["light", "turn_off", { entity_id: "light.a" }]]);
+});
+test("unknown devices never get a command", async () => {
+  calls.length = 0;
+  const c = await mount("mds-tile-card", { entity: "light.a" }, hass(lamp("unavailable")));
+  await c.toggle();
+  expect(calls).toEqual([]);
+  expect(text(c)).toContain("Unavailable");
+});
+test("a card redraws only for its own entities", async () => {
+  const a = lamp("on", 128), c = await mount("mds-tile-card", { entity: "light.a" }, hass(a, state("sensor.x", "1")));
+  let n = 0; const u = c.render.bind(c); c.render = () => { n++; return u(); };
+  c.hass = hass(a, state("sensor.x", "2")); await c.updateComplete; expect(n).toBe(0);
+  c.hass = hass(lamp("off")); await c.updateComplete; expect(n).toBe(1);
+});
+test("a missing entity says so instead of breaking", async () => { expect(text(await mount("mds-room-card", { entity: "light.nope" }, hass()))).toContain("Check the entity name"); });
+test("a locked door cannot be opened by one tap", async () => {
+  calls.length = 0;
+  const c = await mount("mds-tile-card", { entity: "lock.a" }, hass(state("lock.a", "locked")));
+  c.shadowRoot.querySelector(".lock").dispatchEvent(new MouseEvent("click", { detail: 1 }));
+  expect(calls).toEqual([]);
+});
+test("stop asks first", async () => {
+  calls.length = 0;
+  const c = await mount("mds-progress-card", { entity: "sensor.p", progress: "sensor.n", remaining: "sensor.r", stop: "button.s" }, hass(state("sensor.p", "printing"), state("sensor.n", "62"), state("sensor.r", "1.2", { unit_of_measurement: "h" }), state("button.s", "unknown")));
+  expect(text(c)).toContain("62%"); expect(text(c)).toContain("1 h 12 min left");
+  c.shadowRoot.querySelector(".ctl .btn").click();
+  expect(calls).toEqual([]); expect(c.shadowRoot.querySelector("dialog").open).toBe(true);
+});
+test("lists: low batteries first, and rules", async () => {
+  const b = (id, v) => state("sensor." + id, v, { device_class: "battery", friendly_name: id + " battery" });
+  const c = await mount("mds-list-card", { kind: "batteries" }, hass(b("a", "80"), b("b", "8")));
+  expect(text(c)).toMatch(/1 low battery.*b8%.*a80%/);
+  const r = await mount("mds-list-card", { kind: "alerts", rules: [{ entity: "sensor.e", above: 0, text: "{state} errors" }] }, hass(state("sensor.e", "2")));
+  expect(text(r)).toContain("2 errors");
+});
+test("bad configs explain themselves", () => {
+  expect(() => document.createElement("mds-tile-card").setConfig({})).toThrow("Pick an entity");
+  expect(() => document.createElement("mds-list-card").setConfig({ kind: "x" })).toThrow("kind must be one of");
+});
+test("every card has an editor form with readable labels", () => {
+  for (const { type } of window.customCards.filter((c) => c.type.startsWith("mds-"))) {
+    const f = customElements.get(type).getConfigForm();
+    expect(f.schema.length).toBeGreaterThan(0);
+    expect(f.computeLabel({ name: "accent" })).toBe("Colour");
+  }
+});
+test("the stop dialog names the job and both answers", async () => {
+  const c = await mount("mds-progress-card", { entity: "sensor.p", job: "sensor.j", stop: "button.s" }, hass(state("sensor.p", "printing"), state("sensor.j", "Cable clip"), state("button.s", "unknown")));
+  const d = c.shadowRoot.querySelector("dialog").textContent;
+  for (const t of ["Stop “Cable clip”?", "Keep running", "Stop job"]) expect(d).toContain(t);
+});
+test("details open our popup, which leads to Home Assistant's own dialog", async () => {
+  const c = await mount("mds-tile-card", { entity: "sensor.t", secondary_entity: "sensor.h" }, hass(state("sensor.t", "21.8", { device_class: "temperature" }), state("sensor.h", "45", { device_class: "humidity" })));
+  let asked; c.addEventListener("hass-more-info", (e) => { asked = e.detail.entityId; });
+  c.details();
+  const p = document.querySelector("mds-popup"); await p.updateComplete;
+  expect(p.renderRoot.querySelectorAll("mds-graph-card").length).toBe(2);
+  expect(asked).toBeUndefined();
+  [...p.renderRoot.querySelectorAll("button")].at(-1).click();
+  expect(asked).toBe("sensor.t");
+});
+test("a slider keeps the released value until the device answers, or the command fails", async () => {
+  const s = document.createElement("mds-slider"); s.value = 0; s.off = true; s.label = "Speed"; document.body.append(s); await s.updateComplete;
+  const i = s.renderRoot.querySelector("input"), at = () => s.renderRoot.querySelector(".box").getAttribute("style");
+  i.value = "60"; i.dispatchEvent(new Event("change")); await s.updateComplete;
+  expect(at()).toContain("0.6");
+  s.release(); await s.updateComplete; expect(at()).toContain("--mds-p:0");
+});
+test("changes lists only real changes, newest first", async () => {
+  const { changes } = await import("../src/data.js");
+  const l = await changes({ callWS: async () => ({ "lock.a": [{ s: "locked", lu: 1 }, { s: "unlocked", lu: 2 }, { s: "unavailable", lu: 3 }, { s: "locked", lu: 4 }] }) }, "lock.a");
+  expect(l).toEqual([{ t: 4, s: "locked" }, { t: 2, s: "unlocked" }]);
+});
+test("options that are not set never fall back to the card's own entity", async () => {
+  const c = await mount("mds-room-card", { entity: "light.a", name: "Hall" }, hass(lamp("on", 128)));
+  expect(c.shadowRoot.querySelector(".temp")).toBeNull();
+  const t = await mount("mds-tile-card", { entity: "lock.a" }, hass(state("lock.a", "locked")));
+  t.details();
+  const p = document.querySelector("mds-popup"); await p.updateComplete;
+  expect(p.renderRoot.querySelector("mds-graph-card")).toBeNull(); p.remove();
+});
+test("dragging sideways on a light card moves its slider and does not switch the lamp", async () => {
+  calls.length = 0;
+  const c = await mount("mds-tile-card", { entity: "light.a" }, hass(lamp("on", 128))), hit = c.shadowRoot.querySelector(".hit"), s = c.shadowRoot.querySelector("mds-slider");
+  s.getBoundingClientRect = () => ({ left: 0, right: 234, width: 234, top: 0, bottom: 40 });
+  const ev = (t, x, y, el = window) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, bubbles: true, composed: true }));
+  ev("pointerdown", 50, 10, hit); ev("pointermove", 90, 12); ev("pointerup", 90, 12);
+  hit.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }));
+  await new Promise((r) => setTimeout(r, 260));
+  expect(calls.at(-1)).toEqual(["light", "turn_on", { brightness_pct: 70, transition: 0.3, entity_id: "light.a" }]);
+  expect(calls.some((x) => x[1] === "turn_off")).toBe(false);
+  calls.length = 0;
+  ev("pointerdown", 50, 10, hit); ev("pointermove", 52, 60); ev("pointerup", 52, 60);
+  expect(calls).toEqual([]);
+});
+test("dragging sideways on a thermostat sends one target on release", async () => {
+  calls.length = 0;
+  const c = await mount("mds-tile-card", { entity: "climate.a" }, hass(state("climate.a", "heat", { temperature: 20, current_temperature: 19, min_temp: 5, max_temp: 30 }))), hit = c.shadowRoot.querySelector(".hit");
+  const ev = (t, x, y, el = window) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, bubbles: true, composed: true })), wait = (n) => new Promise((r) => setTimeout(r, n));
+  ev("pointerdown", 50, 10, hit); ev("pointermove", 70, 10); ev("pointermove", 90, 10); await c.updateComplete;
+  expect(text(c)).toContain("22.5°"); expect(calls).toEqual([]);
+  ev("pointerup", 90, 10); await wait(20);
+  expect(calls).toEqual([["climate", "set_temperature", { temperature: 22.5, entity_id: "climate.a" }]]);
+  calls.length = 0; ev("pointerdown", 50, 10, hit); ev("pointermove", 52, 80); ev("pointerup", 52, 80); await wait(20);
+  expect(calls).toEqual([]);
+});
+test("sliding and popups can be turned off", async () => {
+  calls.length = 0;
+  const ev = (t, x, y, el = window) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, bubbles: true, composed: true }));
+  for (const type of ["mds-tile-card", "mds-room-card"]) {
+    const c = await mount(type, { entity: "light.a", slide: false, popup: false }, hass(lamp("on", 128))), hit = c.shadowRoot.querySelector(".hit");
+    ev("pointerdown", 50, 10, hit); ev("pointermove", 90, 10); ev("pointerup", 90, 10);
+    let asked; c.addEventListener("hass-more-info", (e) => { asked = e.detail.entityId; }); c.details();
+    expect(asked).toBe("light.a"); expect(document.querySelector("mds-popup")).toBeNull();
+  }
+  expect(calls).toEqual([]);
+});

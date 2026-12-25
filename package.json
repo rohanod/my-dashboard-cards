@@ -1,0 +1,19 @@
+{
+  "name": "my-dashboard-cards",
+  "version": "0.1.0",
+  "description": "Calm, rounded Home Assistant cards with a Material 3 Expressive touch",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "bun scripts/build.mjs",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "lit": "^3.3.0"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@mdi/js": "^7.4.47",
+    "yaml": "^2.8.0"
+  }
+}
