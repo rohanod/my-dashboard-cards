@@ -1,6 +1,6 @@
 {
   "name": "my-dashboard-cards",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Calm, rounded Home Assistant cards with a Material 3 Expressive touch",
   "type": "module",
   "private": true,

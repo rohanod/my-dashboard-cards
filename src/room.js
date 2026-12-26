@@ -1,6 +1,6 @@
 import { html, css, nothing } from "lit";
 import { onTrack } from "./slider.js";
-import { MdsCard, NA, deg, num, register, grid, ACCENT } from "./base.js";
+import { MdsCard, NA, deg, num, register, grid, ACCENT, PRESETS, checkPresets } from "./base.js";
 
 const ARM = 300, HOLD = 400;
 
@@ -40,13 +40,13 @@ export class MdsRoomCard extends MdsCard {
       { name: "climate", selector: { entity: { domain: "climate" } } },
       { name: "lights", selector: { entity: { domain: "light", multiple: true } } },
       grid({ name: "name", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }, ACCENT),
-      { name: "path", selector: { navigation: {} } },
+      { name: "path", selector: { navigation: {} } }, PRESETS,
       grid(...["slide", "slide_climate", "hints", "details"].map((name) => ({ name, default: true, selector: { boolean: {} } }))),
       grid({ name: "temp_min", selector: { number: { min: 5, max: 30, step: 0.5, mode: "box" } } }, { name: "temp_max", selector: { number: { min: 5, max: 35, step: 0.5, mode: "box" } } }),
     ] };
   }
   static getStubConfig(hass) { return { entity: Object.keys(hass.states).find((e) => e.startsWith("light.")) ?? "light.example", name: "Living room" }; }
-  check(c) { if (!c.entity) throw new Error("Pick the light of the room"); }
+  check(c) { if (!c.entity) throw new Error("Pick the light of the room"); checkPresets(c); }
   watch() { return [this._config.entity, this._config.climate, ...(this._config.lights ?? [])]; }
   getCardSize() { return 3; }
   getGridOptions() { return { columns: 12, rows: 3, min_columns: 6, min_rows: 3 }; }

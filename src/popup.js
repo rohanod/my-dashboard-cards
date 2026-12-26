@@ -2,7 +2,7 @@ import { html, css, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { MdsTileCard } from "./tile.js";
 import { MdsCard, NA, ago, domain, num, deg, cap } from "./base.js";
-import { changes, kelvin } from "./data.js";
+import { changes, kelvin, preset } from "./data.js";
 import "./charts.js";
 import "./wheel.js";
 
@@ -39,7 +39,7 @@ export class MdsPopup extends MdsTileCard {
     .modes { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 30px; background: var(--_well); } .modes .bar { width: 1px; height: 24px; background: color-mix(in srgb, var(--_ink) 16%, transparent); }
     .sheet .modes .btn { flex: none; width: 48px; background: none; } .sheet .modes .btn.is { background: var(--accent); }
     .mode i { width: 26px; height: 26px; border-radius: 13px; forced-color-adjust: none; } .mode.color i { background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)), conic-gradient(from 90deg, #f00, #f0f, #00f, #0ff, #0f0, #ff0, #f00); } .mode.temp i { background: var(--warm); }
-    .favs { display: grid; grid-template-columns: repeat(4, 44px); gap: 12px 16px; } .fav { width: 44px; height: 44px; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); forced-color-adjust: none; } .fav:active { scale: 0.94; }
+    .favs { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; max-width: 224px; } .fav { width: 44px; height: 44px; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); forced-color-adjust: none; } .fav:active { scale: 0.94; }
     .graphs { display: grid; gap: 8px; --tray: var(--_well); } .graphs mds-graph-card { --mds-card: var(--tray); --mds-radius: 20px; }
     dl, ul { margin: 0; } dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; } dl > div + div { border-top: 1px solid var(--_well); } dt { color: var(--_sub); } dd { margin: 0; text-align: end; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     @media (max-width: 600px) { dialog { width: 100%; max-height: calc(100dvh - 40px); margin-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; } .sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); } }
@@ -132,6 +132,7 @@ export class MdsPopup extends MdsTileCard {
     const big = tab === "temp" ? (show ?? k ? `${show ?? k} K` : "Colour") : tab === "color" ? "Colour" : show !== undefined ? (show ? show + "%" : "Off") : on ? (dims ? pct + "%" : "On") : "Off";
     const mode = (key, label, icon) => html`<button class="btn mode ${key} ${tab === key ? "is" : ""}" aria-label=${label} aria-pressed=${String(tab === key)} @click=${() => { this._tab = key; this._live = undefined; }}>${icon ? html`<ha-icon .icon=${icon} aria-hidden="true"></ha-icon>` : html`<i></i>`}</button>`;
     const warm = `linear-gradient(to top, ${[0, 0.25, 0.5, 0.75, 1].map((f) => css3(kelvin(lo + (hi - lo) * f))).join(", ")})`;
+    const favs = color || temp ? this.#favs(a, color, temp) : [];
     const lampColor = on && a.rgb_color ? css3(a.rgb_color) : "var(--accent)";
     return html`<div class="light" style="--lamp:${lampColor};--warm:${temp ? warm : "none"}">
       <div class="num">${big}</div>
@@ -140,12 +141,13 @@ export class MdsPopup extends MdsTileCard {
         : html`<div class="stage"><mds-slider vertical label="Brightness of ${name}" .value=${pct} ?off=${!on} @slide=${l.slide} @set=${l.set} @cancel=${l.cancel}></mds-slider></div>`}
       <div class="modes"><button class="btn mode" aria-label="${on ? "Turn off" : "Turn on"} ${name}" @click=${() => this.toggle()}><ha-icon icon="mdi:power" aria-hidden="true"></ha-icon></button>
         ${color || temp ? html`<span class="bar" aria-hidden="true"></span>${mode("level", "Brightness", "mdi:brightness-6")}${color ? mode("color", "Colour") : nothing}${temp ? mode("temp", "Colour temperature") : nothing}` : nothing}</div>
-      ${color || temp ? html`<div class="favs" role="group" aria-label="Favourite colours">${this.#favs(a, color, temp).map((f, i) => { const data = f.color_temp_kelvin ? { color_temp_kelvin: f.color_temp_kelvin } : f; return html`<button class="fav" aria-label=${f.color_temp_kelvin ? f.color_temp_kelvin + " kelvin" : `Colour ${i + 1}`} style="background:${f.color_temp_kelvin ? css3(kelvin(f.color_temp_kelvin)) : f.hs_color ? `hsl(${f.hs_color[0]} 100% ${100 - f.hs_color[1] / 2}%)` : css3((f.rgb_color ?? f.rgbw_color ?? f.rgbww_color).slice(0, 3))}" @click=${() => send(data, true)}></button>`; })}</div>` : nothing}</div>`;
+      ${favs.length ? html`<div class="favs" role="group" aria-label="Presets">${favs.map((f) => { const k = f.color_temp_kelvin, rgb = f.rgb_color ?? f.rgbw_color ?? f.rgbww_color; return html`<button class="fav" aria-label=${k ? `${k === lo ? "Warmest, " : k === hi ? "Coolest, " : ""}${k} kelvin` : `Colour ${(f.hs_color ?? rgb).join(" ")}`} style="background:${k ? css3(kelvin(k)) : f.hs_color ? `hsl(${f.hs_color[0]} 100% ${100 - f.hs_color[1] / 2}%)` : css3(rgb.slice(0, 3))}" @click=${() => send(f, true)}></button>`; })}</div>` : nothing}</div>`;
   }
-  /** Your favourites from Home Assistant, or the same defaults it shows. */
+  /** The card's presets, else your favourites from Home Assistant, else the same defaults it shows. */
   #favs(a, color, temp) {
-    if (this._favs?.length) return this._favs;
+    if (!this._config.presets && this._favs?.length) return this._favs;
     const lo = a.min_color_temp_kelvin, hi = a.max_color_temp_kelvin;
+    if (this._config.presets) return this._config.presets.map((p) => preset(p, lo, hi)).filter((p) => (p.color_temp_kelvin ? temp : color)); // only what this lamp can do
     return [...(temp ? [0, 1, 2, 3].map((i) => ({ color_temp_kelvin: Math.round(lo + ((hi - lo) * i) / 3) })) : []), ...(color ? [[127, 172, 255], [215, 150, 255], [255, 158, 243], [255, 110, 84]].map((rgb_color) => ({ rgb_color })) : [])];
   }
 }

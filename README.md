@@ -98,6 +98,16 @@ Every option is on by default, and in the visual editor.
 | `details` | Tile, room | Hides the ⓘ button |
 | `popup` | All | Opens Home Assistant's own dialog at once |
 
+## Light presets
+
+The colour buttons in a light's popup. Without this option they are the favourite colours you set in Home Assistant.
+
+```yaml
+presets: [warm, 60%, cool]      # on a tile or a room
+```
+
+`warm` and `cool` are the ends of what the lamp can do, `60%` is that far from warm to cool, `4000` is kelvin and `"#ff8800"` is a colour (with quotes). An empty list hides the buttons.
+
 ## Popups
 
 Cards open their own popup first: controls, history for 24 hours, 3 or 7 days, or the last changes of a door or lock. Its **More info** button opens Home Assistant's own dialog. To skip ours, set `tap_action: {action: more-info}` on a tile. Lights get one tall slider with the colour of the lamp, a colour wheel, a warm to cool scale and your favourite colours. A temperature tile with `secondary_entity: sensor.humidity` shows both histories.

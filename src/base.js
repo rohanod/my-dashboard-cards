@@ -1,5 +1,6 @@
 import { LitElement, html, nothing } from "lit";
 import { tokens, card } from "./style.js";
+import { preset } from "./data.js";
 
 export const ACCENTS = ["yellow", "orange", "red", "green", "blue", "teal", "pink", "purple"];
 export const NA = new Set(["unavailable", "unknown", undefined]);
@@ -101,8 +102,8 @@ export class MdsCard extends LitElement {
   details(id = this._config.entity, extra) {
     if (this._config.popup === false) return this.moreInfo(id);
     MdsCard.popup?.remove();
-    const { name, icon, accent, secondary_entity } = id === this._config.entity ? this._config : {};
-    document.createElement("mds-popup").show(this, { entity: id, name, icon, accent, secondary_entity, ...extra });
+    const { name, icon, accent, secondary_entity, presets } = id === this._config.entity ? this._config : {};
+    document.createElement("mds-popup").show(this, { entity: id, name, icon, accent, secondary_entity, presets, ...extra });
   }
   moreInfo(id = this._config.entity) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true })); }
   go(path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }
@@ -155,7 +156,15 @@ export class MdsCard extends LitElement {
 export const ACCENT = { name: "accent", selector: { select: { mode: "dropdown", options: ACCENTS.map((value) => ({ value, label: cap(value) })) } } };
 export const grid = (...schema) => ({ type: "grid", name: "", schema });
 
-const LABELS = { slide: "Drag sideways to adjust", slide_climate: "Drag up and down for the thermostat", hints: "Show drag arrows", popup: "Open the card's own popup first", accent: "Colour", path: "Page to open", lights: "Lights to count", climate: "Thermostat", controls: "Show controls", details: "Show details button", secondary: "Second line", secondary_entity: "Second reading", live: "Coloured icon when true", low: "Low below %", max: "Rows before “Show more”", temp_min: "Lowest temperature", temp_max: "Highest temperature", active_states: "States that count as running", kind: "Shows" };
+const LABELS = { presets: "Light presets: warm, cool, 60%, 4000 or #ff8800", slide: "Drag sideways to adjust", slide_climate: "Drag up and down for the thermostat", hints: "Show drag arrows", popup: "Open the card's own popup first", accent: "Colour", path: "Page to open", lights: "Lights to count", climate: "Thermostat", controls: "Show controls", details: "Show details button", secondary: "Second line", secondary_entity: "Second reading", live: "Coloured icon when true", low: "Low below %", max: "Rows before “Show more”", temp_min: "Lowest temperature", temp_max: "Highest temperature", active_states: "States that count as running", kind: "Shows" };
+/** Buttons for colours in a light's popup. */
+export const PRESETS = { name: "presets", selector: { text: { multiple: true } } };
+export function checkPresets({ presets }) {
+  if (presets === undefined) return;
+  if (!Array.isArray(presets)) throw new Error("presets must be a list");
+  const bad = presets.find((p) => !preset(p));
+  if (bad !== undefined) throw new Error(`Preset "${bad}" is not valid. Use warm, cool, a percentage such as 60%, kelvin such as 4000, or a colour such as "#ff8800"`);
+}
 const POPUP = { name: "popup", default: true, selector: { boolean: {} } };
 export function register(type, cls, name, description) {
   const form = cls.getConfigForm;

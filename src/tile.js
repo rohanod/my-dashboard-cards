@@ -1,6 +1,6 @@
 import { html, css, svg, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
-import { MdsCard, NA, domain, num, deg, cap, ago, register, grid, ACCENT } from "./base.js";
+import { MdsCard, NA, domain, num, deg, cap, ago, register, grid, ACCENT, PRESETS, checkPresets } from "./base.js";
 import { history, scale, path, bounds } from "./data.js";
 import { onTrack } from "./slider.js";
 
@@ -49,12 +49,12 @@ export class MdsTileCard extends MdsCard {
       { name: "entity", required: true, selector: { entity: {} } },
       grid({ name: "name", selector: { text: {} } }, { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } }, ACCENT),
       grid({ name: "controls", default: true, selector: { boolean: {} } }, { name: "details", default: true, selector: { boolean: {} } }, { name: "slide", default: true, selector: { boolean: {} } }),
-      { name: "secondary_entity", selector: { entity: {} } },
+      { name: "secondary_entity", selector: { entity: {} } }, PRESETS,
       { name: "tap_action", selector: { ui_action: {} } }, { name: "hold_action", selector: { ui_action: {} } },
     ] };
   }
   static getStubConfig(hass) { return { entity: Object.keys(hass.states).find((e) => e.startsWith("light.")) ?? "sun.sun" }; }
-  check(c) { if (!c.entity) throw new Error("Pick an entity"); }
+  check(c) { if (!c.entity) throw new Error("Pick an entity"); checkPresets(c); }
   watch() { return [this._config.entity, this._config.secondary_entity]; }
   getCardSize() { return 3; }
   getGridOptions() { return { columns: 6, rows: domain(this._config.entity).endsWith("select") ? "auto" : this.#tall() ? 3 : 2, min_columns: 5, min_rows: 2 }; }

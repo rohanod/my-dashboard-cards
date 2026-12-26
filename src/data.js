@@ -38,6 +38,17 @@ export async function changes(hass, id, hours = 168, max = 5) {
   return (r[id] ?? []).filter((p, i, l) => i && p.s !== l[i - 1].s && !["unavailable", "unknown"].includes(p.s)).map((p) => ({ t: p.lc ?? p.lu, s: p.s })).slice(-max).reverse();
 }
 
+/**
+ * One light preset from the config: "warm", "cool", "60%" of the way from warm to cool, 4000 (kelvin) or "#ff8800".
+ * Returns the data for light.turn_on, or nothing if it makes no sense.
+ */
+export function preset(p, lo = 2000, hi = 6500) {
+  const t = String(p).trim().toLowerCase(), at = t === "warm" ? 0 : t === "cool" ? 1 : /^\d+(\.\d+)?%$/.test(t) ? Math.min(1, parseFloat(t) / 100) : null;
+  if (at !== null) return { color_temp_kelvin: Math.round(lo + (hi - lo) * at) };
+  if (/^\d{4,5}k?$/.test(t)) return { color_temp_kelvin: Math.max(lo, Math.min(hi, parseInt(t))) };
+  if (/^#[0-9a-f]{6}$/.test(t)) return { rgb_color: [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16)) };
+}
+
 /** The colour of white light at a temperature, as [r, g, b]. Tanner Helland's approximation. */
 export function kelvin(k) {
   const t = k / 100, c = (v) => Math.round(Math.max(0, Math.min(255, v)));

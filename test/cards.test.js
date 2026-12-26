@@ -194,3 +194,15 @@ test("cancelling a light drag puts the old level back; a fan gets no command", a
     if (want) expect(calls.at(-1)[2].brightness_pct).toBe(want); else expect(calls).toEqual([]);
   }
 });
+test("light presets: ends, percentages, kelvin and colours, only what the lamp can do", async () => {
+  const { preset } = await import("../src/data.js");
+  expect(["warm", "60%", "cool", 4000, "9999", "#ff8800"].map((p) => preset(p, 2000, 7000))).toEqual([2000, 5000, 7000, 4000, 7000].map((color_temp_kelvin) => ({ color_temp_kelvin })).concat({ rgb_color: [255, 136, 0] }));
+  expect(preset("blue-ish")).toBeUndefined();
+  expect(() => document.createElement("mds-tile-card").setConfig({ entity: "light.a", presets: ["hot"] })).toThrow('Preset "hot" is not valid');
+  calls.length = 0;
+  const c = await mount("mds-tile-card", { entity: "light.a", presets: ["warm", "60%", "cool", "#ff8800"] }, hass(state("light.a", "on", { brightness: 255, supported_color_modes: ["color_temp"], min_color_temp_kelvin: 2000, max_color_temp_kelvin: 7000 })));
+  c.details(); const p = document.querySelector("mds-popup"); await p.updateComplete;
+  const f = p.renderRoot.querySelectorAll(".fav"); expect(f.length).toBe(3);
+  f[1].click(); await new Promise((r) => setTimeout(r, 0));
+  expect(calls).toEqual([["light", "turn_on", { color_temp_kelvin: 5000, entity_id: "light.a" }]]); p.remove();
+});
