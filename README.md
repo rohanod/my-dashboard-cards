@@ -83,7 +83,7 @@ Cards speak English. Dates and numbers follow the language set in Home Assistant
 | Thermostat tile | Drag sideways anywhere | Target temperature, sent when you let go |
 | Lock | Hold the button | Unlocks. Locking is one tap |
 
-A quick vertical swipe always scrolls the page. Leave the card or press Esc to cancel a drag. With a keyboard, the arrow keys do what dragging does.
+A quick vertical swipe always scrolls the page. A drag can go as far as you like in its own direction. To cancel it, move off the card the other way: up or down while dragging sideways, left or right while dragging the thermostat up or down. On a phone, the very edge of the screen cancels the thermostat too. On a room card, Esc also cancels. With a keyboard, the arrow keys do what dragging does.
 
 ## Turn features off
 

@@ -133,6 +133,7 @@ test("dragging sideways on a light card moves its slider and does not switch the
 test("dragging sideways on a thermostat sends one target on release", async () => {
   calls.length = 0;
   const c = await mount("mds-tile-card", { entity: "climate.a" }, hass(state("climate.a", "heat", { temperature: 20, current_temperature: 19, min_temp: 5, max_temp: 30 }))), hit = c.shadowRoot.querySelector(".hit");
+  c.getBoundingClientRect = () => ({ left: 0, right: 170, top: 0, bottom: 180, width: 170, height: 180 });
   const ev = (t, x, y, el = window) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, bubbles: true, composed: true })), wait = (n) => new Promise((r) => setTimeout(r, n));
   ev("pointerdown", 50, 10, hit); ev("pointermove", 70, 10); ev("pointermove", 90, 10); await c.updateComplete;
   expect(text(c)).toContain("22.5°"); expect(calls).toEqual([]);
@@ -171,4 +172,25 @@ test("white light has the right colour", async () => {
   const { kelvin } = await import("../src/data.js");
   const [r, , b] = kelvin(2200); expect(r).toBe(255); expect(b).toBeLessThan(80);
   const cool = kelvin(9000); expect(cool[2]).toBe(255); expect(cool[0]).toBeLessThan(230);
+});
+test("a drag cancels across its direction, never along it", async () => {
+  const { onTrack } = await import("../src/slider.js"), box = { left: 0, right: 375, top: 100, bottom: 280 }, W = innerWidth;
+  const at = (x, y) => ({ clientX: x, clientY: y }), mouse = { pointerType: "mouse", ...at(100, 200) }, touch = { pointerType: "touch", ...at(100, 200) };
+  expect(onTrack("x", box, mouse, at(5000, 200))).toBe(true); expect(onTrack("x", box, mouse, at(100, 300))).toBe(false);
+  expect(onTrack("y", box, mouse, at(100, -900))).toBe(true); expect(onTrack("y", box, mouse, at(400, 200))).toBe(false);
+  expect(onTrack("x", box, touch, at(100, 320))).toBe(true); expect(onTrack("x", box, touch, at(100, 340))).toBe(false);
+  const wide = { ...box, right: W };
+  expect(onTrack("y", wide, touch, at(30, -50))).toBe(true); expect(onTrack("y", wide, touch, at(8, 200))).toBe(false); expect(onTrack("y", wide, touch, at(W - 8, 200))).toBe(false);
+  expect(onTrack("y", wide, { pointerType: "touch", ...at(10, 200) }, at(10, 150))).toBe(true); // started at the edge
+});
+test("cancelling a light drag puts the old level back; a fan gets no command", async () => {
+  const ev = (t, x, y, el = window) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, bubbles: true, composed: true }));
+  for (const [e, want] of [[lamp("on", 128), 50], [state("fan.a", "on", { percentage: 50, supported_features: 1 }), null]]) {
+    calls.length = 0;
+    const c = await mount("mds-tile-card", { entity: e.entity_id }, hass(e)), s = c.shadowRoot.querySelector("mds-slider"), r = { left: 0, right: 234, width: 234, top: 0, bottom: 180, height: 180 };
+    s.getBoundingClientRect = () => r; c.getBoundingClientRect = () => r;
+    ev("pointerdown", 50, 10, c.shadowRoot.querySelector(".hit")); ev("pointermove", 90, 10); ev("pointermove", 90, 400); ev("pointerup", 90, 400);
+    await new Promise((r) => setTimeout(r, 0));
+    if (want) expect(calls.at(-1)[2].brightness_pct).toBe(want); else expect(calls).toEqual([]);
+  }
 });

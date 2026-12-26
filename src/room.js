@@ -1,4 +1,5 @@
 import { html, css, nothing } from "lit";
+import { onTrack } from "./slider.js";
 import { MdsCard, NA, deg, num, register, grid, ACCENT } from "./base.js";
 
 const ARM = 300, HOLD = 400;
@@ -66,9 +67,7 @@ export class MdsRoomCard extends MdsCard {
     this._skip = false;
     const arm = touch && target !== null ? setTimeout(() => { g.armed = true; this._g = { axis: "y", val: target }; }, ARM) : 0;
     const hold = setTimeout(() => { if (!g.axis && !touch) { this._skip = true; stop(); this.#open(); } }, HOLD);
-    // Touch may leave the card a little; a sideways drag on a full-width card never cancels.
-    const wide = card.width >= innerWidth * 0.8;
-    const inside = (x, y) => { const my = touch ? 56 : 8, mx = !touch ? 8 : g.axis === "x" && wide ? Infinity : 40; return x >= card.left - mx && x <= card.right + mx && y >= card.top - my && y <= card.bottom + my; };
+    const inside = (ev) => onTrack(g.axis, card, e, ev);
     const block = (ev) => { if (ev.cancelable && (g.axis === "x" || (g.armed && touch))) ev.preventDefault(); };
     const move = (ev) => {
       if (ev.pointerId !== g.id) return;
@@ -80,7 +79,7 @@ export class MdsRoomCard extends MdsCard {
         if (g.axis === "none") this._g = undefined;
       }
       if (g.axis === "none") return;
-      const ok = inside(ev.clientX, ev.clientY);
+      const ok = inside(ev);
       if (g.axis === "x") {
         g.val = Math.max(0, Math.min(100, Math.round(b0 + dir * (dx / card.width) * 100)));
         if (ok && Date.now() - g.sent > 300) { g.sent = Date.now(); this.#light(g.val); }
@@ -91,7 +90,7 @@ export class MdsRoomCard extends MdsCard {
     const up = (ev) => {
       if (ev.pointerId !== g.id) return;
       if (ev.type === "pointercancel") return cancel();
-      const ok = inside(ev.clientX, ev.clientY);
+      const ok = inside(ev);
       if (g.axis && g.axis !== "none" && !ok) return cancel();
       stop();
       if (g.axis === "x") this.#light(g.val, { transition: 0.3 });

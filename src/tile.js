@@ -2,7 +2,7 @@ import { html, css, svg, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { MdsCard, NA, domain, num, deg, cap, ago, register, grid, ACCENT } from "./base.js";
 import { history, scale, path, bounds } from "./data.js";
-import "./slider.js";
+import { onTrack } from "./slider.js";
 
 const SWITCHED = new Set(["light", "switch", "fan", "humidifier", "input_boolean", "automation", "siren"]);
 const ACCENT_OF = { light: "yellow", fan: "teal", humidifier: "teal", climate: "orange", media_player: "purple", cover: "blue", switch: "green", input_boolean: "green", automation: "green" };
@@ -138,7 +138,7 @@ export class MdsTileCard extends MdsCard {
       let last = 0;
       const send = (v, extra) => (v ? this.call(id, "turn_on", { brightness_pct: v, ...extra }) : this.call(id, "turn_off"));
       return html`<div class="ctl"><mds-slider label="Brightness of ${name}" .value=${Math.round((a.brightness ?? 0) / 2.55)} ?off=${off}
-        @slide=${(e) => { const n = Date.now(); if (n - last > 300) { last = n; send(e.detail.value); } }} @set=${(e) => send(e.detail.value, { transition: 0.3 })}></mds-slider></div>`;
+        @slide=${(e) => { const n = Date.now(); if (n - last > 300) { last = n; send(e.detail.value); } }} @set=${(e) => send(e.detail.value, { transition: 0.3 })} @cancel=${(e) => send(e.detail.value, { transition: 0.3 })}></mds-slider></div>`;
     }
     if (d === "fan" && a.supported_features & 1) return html`<div class="ctl"><mds-slider label="Speed of ${name}" .value=${a.percentage ?? 0} step=${a.percentage_step ?? 1} ?off=${off}
         @set=${(e) => (e.detail.value ? this.call(id, "set_percentage", { percentage: e.detail.value }) : this.call(id, "turn_off"))}></mds-slider>
@@ -171,7 +171,7 @@ export class MdsTileCard extends MdsCard {
   /** Thermostat: 16 px sideways is one degree. The number follows; the command goes out on release. */
   #turn(e, s) {
     if (e.button > 0 || this._unturn) return;
-    const step = s.attributes.target_temp_step ?? 0.5, v0 = this._target ?? s.attributes.temperature, dir = getComputedStyle(this).direction === "rtl" ? -1 : 1;
+    const step = s.attributes.target_temp_step ?? 0.5, v0 = this._target ?? s.attributes.temperature, dir = getComputedStyle(this).direction === "rtl" ? -1 : 1, card = this.getBoundingClientRect();
     let moving = false;
     const move = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
@@ -181,13 +181,13 @@ export class MdsTileCard extends MdsCard {
         if (Math.abs(dy) >= Math.abs(dx) || !this._p.h.skip()) return this._unturn();
         moving = true; this._dir = ""; // no number slide while dragging
       }
-      this.#aim(s, v0 + Math.round((dir * dx) / 16 / step) * step);
+      this.#aim(s, !onTrack("x", card, e, ev) ? v0 : v0 + Math.round((dir * dx) / 16 / step) * step);
     };
     const end = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       this._unturn();
       if (!moving) return;
-      if (ev.type === "pointercancel" || this._target === s.attributes.temperature) this._target = undefined;
+      if (ev.type === "pointercancel" || !onTrack("x", card, e, ev) || this._target === s.attributes.temperature) this._target = undefined;
       else this.#sendTarget(s.entity_id, 0);
     };
     const on = [["pointermove", move], ["pointerup", end], ["pointercancel", end]];

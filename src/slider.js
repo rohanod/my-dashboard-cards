@@ -4,12 +4,25 @@ import { LitElement, html, css } from "lit";
 try { CSS.registerProperty({ name: "--mds-p", syntax: "<number>", inherits: true, initialValue: "0" }); } catch {} // already registered, or not supported: it jumps instead
 
 /**
+ * Is a drag still on? Along its own axis it may go anywhere. Leaving `box` across it cancels: up or down for a sideways
+ * drag, left or right for an upright one. A finger gets some slack, but on an upright drag the very edge of the screen
+ * always cancels, because a full-width card has no outside.
+ */
+export function onTrack(axis, box, start, ev) {
+  const touch = start.pointerType === "touch";
+  if (axis === "x") { const slack = touch ? 56 : 8; return ev.clientY >= box.top - slack && ev.clientY <= box.bottom + slack; }
+  const slack = touch ? 40 : 8, left = touch ? Math.min(20, start.clientX - 12) : -Infinity, right = touch ? Math.max(innerWidth - 20, start.clientX + 12) : Infinity;
+  return ev.clientX >= Math.max(box.left - slack, left) && ev.clientX <= Math.min(box.right + slack, right);
+}
+
+/**
  * <mds-slider>: 40 px track. The native range input carries keyboard and screen reader support;
  * the pointer is handled here, because iOS only lets you drag the thumb of a native range.
- * Vertical movement scrolls the page. With `vertical` it stands up and has a bar for a handle. Events: "slide" while dragging, "set" once at the end.
+ * Vertical movement scrolls the page. With `vertical` it stands up and has a bar for a handle. Events: "slide" while dragging, then "set"
+ * once, or "cancel" with the value from before.
  */
 export class MdsSlider extends LitElement {
-  static properties = { value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number }, label: {}, unit: {}, off: { type: Boolean, reflect: true }, disabled: { type: Boolean, reflect: true }, vertical: { type: Boolean, reflect: true }, _drag: { state: true }, _sent: { state: true } };
+  static properties = { value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number }, label: {}, unit: {}, off: { type: Boolean, reflect: true }, disabled: { type: Boolean, reflect: true }, vertical: { type: Boolean, reflect: true }, _drag: { state: true }, _sent: { state: true }, _out: { state: true } };
   static styles = css`
     * { box-sizing: border-box; }
     :host { flex: 1; min-width: 0; display: block; height: 40px; position: relative; touch-action: pan-y; cursor: pointer; }
@@ -62,7 +75,10 @@ export class MdsSlider extends LitElement {
     const v0 = this._sent ?? (this.off ? this.min : this.value ?? this.min);
     let moving = this.vertical || (!touch && !begin);
     const at = (ev) => this.vertical ? this.snap(this.min + ((box.bottom - ev.clientY - 14) / (box.height - 28)) * (this.max - this.min)) : this.snap(begin ? v0 + (((rtl ? -1 : 1) * (ev.clientX - e.clientX)) / (box.width - 34)) * (this.max - this.min) : this.min + (((rtl ? box.right - ev.clientX : ev.clientX - box.left) - 17) / (box.width - 34)) * (this.max - this.min));
-    const slide = (ev) => { const v = at(ev); if (v !== this._drag) { this._drag = v; this.#emit("slide", v); } };
+    // A sideways slider belongs to its card. In a popup, and for an upright one, there is nothing to leave.
+    const card = this.vertical ? null : this.getRootNode().host?.getBoundingClientRect(), on = (ev) => !card?.height || onTrack("x", card, e, ev);
+    let slid = false;
+    const slide = (ev) => { this._out = !on(ev); if (this._out) { this._drag = v0; return; } const v = at(ev); slid = true; if (v !== this._drag) { this._drag = v; this.#emit("slide", v); } };
     const move = (ev) => { if (ev.pointerId !== id) return; 
       if (!moving) {
         const dx = Math.abs(ev.clientX - e.clientX), dy = Math.abs(ev.clientY - e.clientY);
@@ -76,7 +92,8 @@ export class MdsSlider extends LitElement {
       if (ev.pointerId !== id) return;
       this.#stop();
       if (begin && !moving) return; // a tap: the card handles it
-      if (ev.type === "pointercancel") { if (moving && touch) this.#emit("set", this.value); this._drag = undefined; return; }
+      this._out = false;
+      if (ev.type === "pointercancel" || !on(ev)) { this._drag = undefined; if (slid) this.#emit("cancel", v0); return; }
       const v = at(ev);
       this._drag = undefined;
       this.#set(v);
@@ -88,7 +105,7 @@ export class MdsSlider extends LitElement {
   render() {
     const held = this._drag ?? this._sent, v = held ?? (this.off ? this.min : this.value ?? this.min), p = (v - this.min) / (this.max - this.min || 1);
     return html`<input type="range" aria-label=${this.label} aria-orientation=${this.vertical ? "vertical" : "horizontal"} aria-valuetext=${this.off ? "Off" : v + this.unit} min=${this.min} max=${this.max} step=${this.step} .value=${String(v)} ?disabled=${this.disabled} @change=${(e) => { e.stopPropagation(); this.#set(+e.target.value); }}>
-      <div class="box ${held === undefined ? "" : "drag"} ${this._drag === undefined ? "" : "live"}" style="--mds-p:${Math.min(1, Math.max(0, p))}"><span class="in"></span><span class="h"></span>${this._drag === undefined ? "" : html`<span class="n" aria-hidden="true">${v}${this.unit}</span>`}</div>`;
+      <div class="box ${held === undefined ? "" : "drag"} ${this._drag === undefined ? "" : "live"}" style="--mds-p:${Math.min(1, Math.max(0, p))}"><span class="in"></span><span class="h"></span>${this._drag === undefined ? "" : html`<span class="n" aria-hidden="true">${this._out ? "Cancel" : v + this.unit}</span>`}</div>`;
   }
 }
 if (!customElements.get("mds-slider")) customElements.define("mds-slider", MdsSlider);
