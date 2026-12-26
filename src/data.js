@@ -70,9 +70,15 @@ export function bounds(pts, minSpan = 1) {
   const v = pts.map((p) => p.v), lo = Math.min(...v), hi = Math.max(...v), half = Math.max(hi - lo, minSpan) / 2;
   return [(hi + lo) / 2 - half, (hi + lo) / 2 + half];
 }
+/** Axis ends in whole degrees, an even number apart and at least 4, so the middle label is whole too. */
+export function degrees(pts) {
+  if (!pts.length) return [0, 4];
+  const v = pts.map((p) => p.v), lo = Math.floor(Math.min(...v)), hi = Math.max(Math.ceil(Math.max(...v)), lo + 4);
+  return [lo, hi + ((hi - lo) % 2)];
+}
 /** Places values in a w x h box. */
-export function scale(pts, w, h, { pad = 6, minSpan = 1 } = {}) {
-  const [lo, hi] = bounds(pts, minSpan), span = hi - lo, mid = (hi + lo) / 2;
+export function scale(pts, w, h, { pad = 6, minSpan = 1, range = bounds(pts, minSpan) } = {}) {
+  const [lo, hi] = range, span = hi - lo, mid = (hi + lo) / 2;
   const t0 = pts[0]?.t ?? 0, dt = (pts.at(-1)?.t ?? 1) - t0 || 1;
   return pts.map((p) => ({ ...p, x: ((p.t - t0) / dt) * w, y: h - pad - ((p.v - mid) / span + 0.5) * (h - 2 * pad) }));
 }

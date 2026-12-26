@@ -206,3 +206,16 @@ test("light presets: ends, percentages, kelvin and colours, only what the lamp c
   f[1].click(); await new Promise((r) => setTimeout(r, 0));
   expect(calls).toEqual([["light", "turn_on", { color_temp_kelvin: 5000, entity_id: "light.a" }]]); p.remove();
 });
+test("the weather axis uses whole degrees and has one row of times", async () => {
+  const { degrees } = await import("../src/data.js");
+  expect(degrees([{ v: 2.6 }, { v: 8.2 }])).toEqual([2, 10]); expect(degrees([{ v: 5 }])).toEqual([5, 9]);
+  const base = new Date("2026-12-26T10:00:00").getTime(), hourly = Array.from({ length: 13 }, (_, i) => ({ datetime: new Date(base + i * 3600000).toISOString(), temperature: 8 - Math.abs(i - 5) }));
+  const h = hass(state("weather.a", "cloudy", { temperature: 3, supported_features: 3 }));
+  h.connection = { subscribeMessage: async (cb, m) => { cb({ forecast: m.forecast_type === "hourly" ? hourly : [] }); return () => {}; } };
+  const c = await mount("mds-weather-card", { entity: "weather.a" }, h); await c.updateComplete;
+  const $ = (s) => c.shadowRoot.querySelectorAll(s);
+  expect($(".axis").length).toBe(1); expect($(".mark")[0].textContent).toBe("8° at 15:00");
+  $(".plot")[0].getBoundingClientRect = () => ({ left: 0, width: 300 });
+  $(".plot")[0].dispatchEvent(new PointerEvent("pointermove", { clientX: 0 })); await c.updateComplete;
+  expect($(".tip")[0].textContent).toBe("3° at 10:00"); expect($(".mark").length).toBe(0);
+});
