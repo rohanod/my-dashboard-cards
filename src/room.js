@@ -2,7 +2,7 @@ import { html, css, nothing } from "lit";
 import { onTrack } from "./slider.js";
 import { MdsCard, NA, deg, num, register, grid, ACCENT, PRESETS, checkPresets } from "./base.js";
 
-const ARM = 300, HOLD = 400;
+const ARM = 225, HOLD = 325; // ms
 
 /**
  * Lights and temperature of one room.

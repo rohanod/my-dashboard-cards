@@ -40,7 +40,7 @@ export function press(onTap, onHold, onDouble) {
   let timer, held = false, x, y, tapTimer;
   const stop = () => clearTimeout(timer);
   return {
-    down(e) { if (e.button > 0) return; held = false; x = e.clientX; y = e.clientY; stop(); timer = setTimeout(() => { held = true; onHold?.(e); }, 400); },
+    down(e) { if (e.button > 0) return; held = false; x = e.clientX; y = e.clientY; stop(); timer = setTimeout(() => { held = true; onHold?.(e); }, 325); },
     move(e) { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); },
     end: stop,
     /** A drag took over: the click that follows does nothing. False if the hold already ran. */
