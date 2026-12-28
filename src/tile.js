@@ -49,13 +49,13 @@ export class MdsTileCard extends MdsCard {
       { name: "entity", required: true, selector: { entity: {} } },
       grid({ name: "name", selector: { text: {} } }, { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } }, ACCENT),
       grid({ name: "controls", default: true, selector: { boolean: {} } }, { name: "details", default: true, selector: { boolean: {} } }, { name: "slide", default: true, selector: { boolean: {} } }),
-      { name: "secondary_entity", selector: { entity: {} } }, PRESETS,
+      { name: "secondary_entity", selector: { entity: {} } }, { name: "fan_speed", selector: { entity: { domain: ["select", "input_select"] } } }, PRESETS,
       { name: "tap_action", selector: { ui_action: {} } }, { name: "hold_action", selector: { ui_action: {} } },
     ] };
   }
   static getStubConfig(hass) { return { entity: Object.keys(hass.states).find((e) => e.startsWith("light.")) ?? "sun.sun" }; }
   check(c) { if (!c.entity) throw new Error("Pick an entity"); checkPresets(c); }
-  watch() { return [this._config.entity, this._config.secondary_entity]; }
+  watch() { return [this._config.entity, this._config.secondary_entity, this._config.fan_speed]; }
   getCardSize() { return 3; }
   getGridOptions() { return { columns: 6, rows: domain(this._config.entity).endsWith("select") ? "auto" : this.#tall() ? 3 : 2, min_columns: 5, min_rows: 2 }; }
   /** Has a control or a chart, so it needs three rows. Used before hass is known, so it reads the domain only. */
@@ -103,7 +103,7 @@ export class MdsTileCard extends MdsCard {
     if (na) return { cls: "", sub: "Unavailable" };
     if (SWITCHED.has(d)) {
       const pct = d === "light" ? num(a.brightness) && Math.max(1, Math.round(a.brightness / 2.55)) : num(a.percentage);
-      const sub = d === "humidifier" ? (on ? `${a.current_humidity ?? "–"}% → ${a.humidity}%` : a.current_humidity != null ? `Off · ${a.current_humidity}%` : "Off") : !on ? "Off" : pct ? pct + "%" : "On";
+      const sub = d === "humidifier" ? (on ? `${a.current_humidity ?? "–"}${this.speed ? "" : "%"} → ${a.humidity}%${this.speed ? ` · ${cap(this.speed.state)}` : ""}` : a.current_humidity != null ? `Off · ${a.current_humidity}%` : "Off") : !on ? "Off" : pct ? pct + "%" : "On";
       const icon = d === "fan" ? (on ? "mdi:fan" : "mdi:fan-off") : d === "humidifier" ? (on ? "mdi:air-humidifier" : "mdi:air-humidifier-off") : undefined;
       return { cls: on ? "on" : "", accent, sub, icon, tap: () => this.toggle() };
     }
@@ -143,7 +143,7 @@ export class MdsTileCard extends MdsCard {
     if (d === "fan" && a.supported_features & 1) return html`<div class="ctl"><mds-slider label="Speed of ${name}" .value=${a.percentage ?? 0} step=${a.percentage_step ?? 1} ?off=${off}
         @set=${(e) => (e.detail.value ? this.call(id, "set_percentage", { percentage: e.detail.value }) : this.call(id, "turn_off"))}></mds-slider>
         ${a.supported_features & 2 ? html`<button class="btn round ${a.oscillating && !off ? "is" : ""}" aria-label="Oscillate" aria-pressed=${String(!!a.oscillating)} ?disabled=${off} @click=${() => this.call(id, "oscillate", { oscillating: !a.oscillating })}><ha-icon icon="mdi:arrow-oscillating" aria-hidden="true"></ha-icon></button>` : nothing}</div>`;
-    if (d === "humidifier") return html`<div class="ctl"><mds-slider label="Target humidity of ${name}" .value=${a.humidity} min=${Math.floor((a.min_humidity ?? 0) / 5) * 5} max=${a.max_humidity ?? 100} step="5" ?off=${off} @set=${(e) => this.call(id, "set_humidity", { humidity: e.detail.value })}></mds-slider></div>`;
+    if (d === "humidifier") return html`<div class="ctl"><mds-slider label="Target humidity of ${name}" .value=${a.humidity} min=${Math.floor((a.min_humidity ?? 0) / 5) * 5} max=${a.max_humidity ?? 100} step="5" ?off=${off} @set=${(e) => this.call(id, "set_humidity", { humidity: e.detail.value })}></mds-slider>${this.speed && !this.inPopup ? html`<button class="btn round" aria-label="Fan speed of ${name}, ${cap(this.speed.state)}" @click=${() => this.details()}><ha-icon icon="mdi:fan" aria-hidden="true"></ha-icon></button>` : nothing}</div>`;
     if (d === "cover" && a.current_position != null) return html`<div class="ctl"><mds-slider label="Position of ${name}" .value=${a.current_position} @set=${(e) => this.call(id, "set_cover_position", { position: e.detail.value })}></mds-slider></div>`;
     if (d === "climate" && num(a.temperature) !== null) {
       const v = this._target ?? a.temperature, step = a.target_temp_step ?? 0.5;
@@ -159,7 +159,7 @@ export class MdsTileCard extends MdsCard {
       return html`<div class="ctl">${b("mdi:skip-previous", "Previous", "media_previous_track", f & 16)}${b(playing ? "mdi:pause" : "mdi:play", playing ? "Pause" : "Play", "media_play_pause", f & 16385, playing ? "is" : "")}${b("mdi:skip-next", "Next", "media_next_track", f & 32)}</div>`;
     }
     if (d === "lock") return this.#lock(s);
-    if ((d === "select" || d === "input_select") && a.options?.length <= 4) return html`<div class="ctl grp" role="group" aria-label=${name}>${a.options.map((o) => html`<button class="btn ${o === s.state ? "is" : ""}" aria-pressed=${String(o === s.state)} @click=${() => o !== s.state && this.call(id, "select_option", { option: o })}>${cap(o)}</button>`)}</div>`;
+    if ((d === "select" || d === "input_select") && a.options?.length <= 4) return this.choices(s, name);
     return nothing;
   }
 
@@ -193,6 +193,12 @@ export class MdsTileCard extends MdsCard {
     const on = [["pointermove", move], ["pointerup", end], ["pointercancel", end]];
     this._unturn = () => { on.forEach(([n, f]) => removeEventListener(n, f)); this._unturn = undefined; };
     on.forEach(([n, f]) => addEventListener(n, f));
+  }
+
+  /** The fan speed of a humidifier lives in its own select entity. */
+  get speed() { const s = this.st(this._config.fan_speed); return s && !NA.has(s.state) ? s : undefined; }
+  choices(s, name, off = false) {
+    return html`<div class="ctl grp" role="group" aria-label=${name}>${s.attributes.options.map((o) => html`<button class="btn ${o === s.state ? "is" : ""}" aria-pressed=${String(o === s.state)} ?disabled=${off} @click=${() => o !== s.state && this.call(s.entity_id, "select_option", { option: o })}>${cap(o)}</button>`)}</div>`;
   }
 
   /** Locking is one tap. Unlocking needs a hold; with a keyboard or screen reader, a second press. */

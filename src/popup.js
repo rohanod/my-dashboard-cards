@@ -40,6 +40,7 @@ export class MdsPopup extends MdsTileCard {
     .sheet .modes .btn { flex: none; width: 48px; background: none; } .sheet .modes .btn.is { background: var(--accent); }
     .mode i { width: 26px; height: 26px; border-radius: 13px; forced-color-adjust: none; } .mode.color i { background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)), conic-gradient(from 90deg, #f00, #f0f, #00f, #0ff, #0f0, #ff0, #f00); } .mode.temp i { background: var(--warm); }
     .favs { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; max-width: 224px; } .fav { width: 44px; height: 44px; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); forced-color-adjust: none; } .fav:active { scale: 0.94; }
+    .sheet .grp:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, 1fr); } /* many choices: even rows */
     .graphs { display: grid; gap: 8px; --tray: var(--_well); } .graphs mds-graph-card { --mds-card: var(--tray); --mds-radius: 20px; }
     dl, ul { margin: 0; } dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; } dl > div + div { border-top: 1px solid var(--_well); } dt { color: var(--_sub); } dd { margin: 0; text-align: end; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     @media (max-width: 600px) { dialog { width: 100%; max-height: calc(100dvh - 40px); margin-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; } .sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); } }
@@ -53,6 +54,7 @@ export class MdsPopup extends MdsTileCard {
       @media (max-width: 600px) { dialog { scale: none; translate: 0 100%; } dialog[open] { translate: none; } @starting-style { dialog[open] { scale: none; translate: 0 100%; } } }
     }
   `];
+  inPopup = true;
   getGridOptions() { return {}; }
   watch() { return true; }
 
@@ -105,7 +107,8 @@ export class MdsPopup extends MdsTileCard {
     if (d === "light") return this.#light(s, name);
     return html`
       ${SWITCH.has(d) ? html`<div class="ctl"><button class="btn ${s.state === "on" ? "is" : ""}" @click=${() => this.toggle()}><ha-icon icon="mdi:power" aria-hidden="true"></ha-icon>${s.state === "on" ? "Turn off" : "Turn on"}</button></div>` : nothing}
-      ${d === "climate" ? nothing : this.control(s, d, name)}
+      ${d === "climate" ? nothing : d === "humidifier" ? html`<section><h3>Target humidity${a.humidity != null ? ` · ${a.humidity}%` : ""}</h3>${this.control(s, d, name)}</section>` : this.control(s, d, name)}
+      ${d === "humidifier" && this.speed ? html`<section><h3>Fan speed</h3>${this.choices(this.speed, "Fan speed", s.state === "off")}</section>` : nothing}
       ${d === "media_player" && a.supported_features & 4 ? html`<section><h3>Volume</h3><mds-slider label="Volume of ${name}" .value=${Math.round((a.volume_level ?? 0) * 100)} @set=${(e) => this.call(id, "volume_set", { volume_level: e.detail.value / 100 })}></mds-slider></section>` : nothing}
       ${d === "climate" ? html`<section><h3>Target temperature</h3>${this.control(s, d, name)}</section>${this.#graphs([id])}` : nothing}
       ${d === "weather" ? this.#facts([["Feels like", num(a.apparent_temperature) !== null && deg(a.apparent_temperature)], ["Humidity", a.humidity != null && a.humidity + "%"], ["Wind", a.wind_speed != null && `${a.wind_speed} ${a.wind_speed_unit ?? ""}`], ["Pressure", a.pressure != null && `${a.pressure} ${a.pressure_unit ?? ""}`], ["UV index", a.uv_index]]) : nothing}

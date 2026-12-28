@@ -108,6 +108,16 @@ presets: [warm, 60%, cool]      # on a tile or a room
 
 `warm` and `cool` are the ends of what the lamp can do, `60%` is that far from warm to cool, `4000` is kelvin and `"#ff8800"` is a colour (with quotes). An empty list hides the buttons.
 
+## Humidifier fan speed
+
+Many humidifiers keep their fan speed in a separate select entity. Name it, and the tile shows the speed and a fan button that opens all the speeds.
+
+```yaml
+type: custom:mds-tile-card
+entity: humidifier.dehumidifier
+fan_speed: select.dehumidifier_fan_speed
+```
+
 ## Popups
 
 Cards open their own popup first: controls, history for 24 hours, 3 or 7 days, or the last changes of a door or lock. Its **More info** button opens Home Assistant's own dialog. To skip ours, set `tap_action: {action: more-info}` on a tile. Lights get one tall slider with the colour of the lamp, a colour wheel, a warm to cool scale and your favourite colours. A temperature tile with `secondary_entity: sensor.humidity` shows both histories.

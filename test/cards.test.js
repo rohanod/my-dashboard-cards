@@ -219,3 +219,15 @@ test("the weather axis uses whole degrees and has one row of times", async () =>
   $(".plot")[0].dispatchEvent(new PointerEvent("pointermove", { clientX: 0 })); await c.updateComplete;
   expect($(".tip")[0].textContent).toBe("3° at 10:00"); expect($(".mark").length).toBe(0);
 });
+test("a humidifier shows its fan speed, and the popup changes it", async () => {
+  calls.length = 0;
+  const h = (on) => hass(state("humidifier.a", on, { humidity: 35, current_humidity: 47, min_humidity: 35, max_humidity: 85 }), state("select.f", "medium", { options: ["lowest", "low", "medium", "high", "auto", "off"] }));
+  const c = await mount("mds-tile-card", { entity: "humidifier.a", fan_speed: "select.f" }, h("on"));
+  expect(text(c)).toContain("47 → 35% · Medium");
+  c.shadowRoot.querySelector(".btn.round").click(); expect(calls).toEqual([]);
+  const p = document.querySelector("mds-popup"); await p.updateComplete;
+  const b = [...p.renderRoot.querySelectorAll(".grp .btn")]; expect(b.length).toBe(6); expect(p.renderRoot.querySelector(".btn.round")).toBeNull();
+  b[3].click(); expect(calls).toEqual([["select", "select_option", { option: "high", entity_id: "select.f" }]]);
+  p.hass = h("off"); await p.updateComplete; expect(p.renderRoot.querySelector(".grp .btn").disabled).toBe(true); p.remove();
+  const plain = await mount("mds-tile-card", { entity: "humidifier.a" }, h("on")); expect(plain.shadowRoot.querySelector(".btn.round")).toBeNull();
+});
