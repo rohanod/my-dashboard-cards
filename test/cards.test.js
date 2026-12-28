@@ -231,3 +231,8 @@ test("a humidifier shows its fan speed, and the popup changes it", async () => {
   p.hass = h("off"); await p.updateComplete; expect(p.renderRoot.querySelector(".grp .btn").disabled).toBe(true); p.remove();
   const plain = await mount("mds-tile-card", { entity: "humidifier.a" }, h("on")); expect(plain.shadowRoot.querySelector(".btn.round")).toBeNull();
 });
+test("a room without a list of lamps shows only the level", async () => {
+  const sub = async (config, ...s) => (await mount("mds-room-card", { entity: "light.a", ...config }, hass(...s))).shadowRoot.querySelector(".s1").textContent;
+  expect(await sub({}, lamp("on", 128))).toBe("50%"); expect(await sub({}, lamp("off"))).toBe("Lights off");
+  expect(await sub({ lights: ["light.b"] }, lamp("on", 128), state("light.b", "on"))).toBe("1 on · 50%");
+});

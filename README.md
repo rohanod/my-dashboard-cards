@@ -39,7 +39,7 @@ entity: light.bedside_lamp
 ```yaml
 type: custom:mds-room-card
 entity: light.living_room            # the light or group to switch
-lights: [light.living_room_1, light.living_room_2]   # optional: counted as "2 lights on"
+lights: [light.living_room_1, light.living_room_2]   # optional: only to show "2 on"
 climate: climate.living_room
 name: Living room
 icon: mdi:sofa-outline

@@ -123,15 +123,15 @@ export class MdsRoomCard extends MdsCard {
   render() {
     const c = this._config, s = this.st();
     if (!s) return this.missing();
-    const na = NA.has(s.state), on = s.state === "on", ids = c.lights ?? s.attributes.entity_id ?? [], n = ids.filter((i) => this.st(i)?.state === "on").length || (on ? 1 : 0);
+    const na = NA.has(s.state), on = s.state === "on", ids = c.lights ?? s.attributes.entity_id ?? [], n = ids.filter((i) => this.st(i)?.state === "on").length, level = s.attributes.brightness != null ? this.#level + "%" : ""; // no members known: only the level
     const cl = this.st(c.climate), a = cl?.attributes, target = num(a?.temperature), heat = a?.hvac_action ? a.hvac_action === "heating" : cl?.state === "heat" && a.current_temperature < target;
-    const sub = na ? "Unavailable" : on ? `${n} ${n === 1 ? "light" : "lights"} on${s.attributes.brightness != null ? ` · ${this.#level}%` : ""}` : "Lights off", name = this.name(s), g = this._g;
+    const sub = na ? "Unavailable" : !on ? "Lights off" : n ? `${n} ${n === 1 ? "light" : "lights"} on${level && ` · ${level}`}` : level || "On", name = this.name(s), g = this._g;
     const tl = cl ? `, ${deg(a.current_temperature)}${target !== null ? `, ${heat ? "heating to" : "target"} ${deg(target)}` : ""}` : "";
     const hint = (i) => (na || c.hints === false ? nothing : html`<span class="hint"><ha-icon .icon=${i} aria-hidden="true"></ha-icon></span>`), dims = c.slide !== false && s.attributes.supported_color_modes?.some((m) => m !== "onoff");
     return html`<ha-card class="${on ? "on" : ""} ${na ? "off-line" : ""} ${c.accent ?? "purple"}">
       <button class="hit" aria-label="${name}, ${sub}${tl}" aria-pressed=${String(on)} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" @pointerdown=${this.#down} @click=${this.#click} @keydown=${this.#key} @contextmenu=${(e) => e.preventDefault()}></button>
       <div class="top"><span class="chip">${this.icon(s, "mdi:sofa-outline")}</span>${this.info(c.entity, name)}</div><div class="sp"></div>
-      <div class="foot"><div class="tx"><div class="t">${name}</div><div class="s1"><span>${on && !na && s.attributes.brightness != null ? `${n} on · ${this.#level}%` : sub}</span>${dims ? hint("mdi:arrow-left-right") : nothing}</div></div>
+      <div class="foot"><div class="tx"><div class="t">${name}</div><div class="s1"><span>${on && !na && n && level ? `${n} on · ${level}` : sub}</span>${dims ? hint("mdi:arrow-left-right") : nothing}</div></div>
       ${cl ? html`<div class="temp ${heat ? "heat" : ""}"><span class="c">${deg(a.current_temperature)}</span>${target !== null && cl.state !== "off" ? html`<ha-icon class="ar" icon="mdi:chevron-right" aria-hidden="true"></ha-icon><span class="to">${deg(target)}</span>${c.slide_climate === false ? nothing : hint("mdi:arrow-up-down")}` : nothing}</div>` : nothing}</div>
       ${g ? html`<div class="ov ${g.axis} ${g.out ? "out" : ""}" aria-hidden="true"><span class="l">${g.out ? "Release to cancel" : g.axis === "x" ? "Brightness" : "Thermostat"}</span><span class="n">${g.axis === "x" ? (g.val ? g.val + "%" : "Off") : deg(g.val)}</span>
         <span class="m"><i style="transform:${g.axis === "x" ? `scaleX(${g.val / 100})` : `scaleY(${(g.val - this.#limits[0]) / (this.#limits[1] - this.#limits[0])})`}"></i></span></div>` : nothing}</ha-card>`;
