@@ -75,11 +75,13 @@ export const card = css`
   .top { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .chip { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 24px; background: var(--chip); color: var(--chip-ink); --mdc-icon-size: 22px; transition: background-color 200ms ease-out; }
   .chip.s { width: 40px; height: 40px; border-radius: 20px; --mdc-icon-size: 20px; }
-  .info { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 2px 0 0; margin-inline-end: -2px; border-radius: 22px; color: var(--fg); --mdc-icon-size: 18px; }
-  .sp { flex: 1 1 0; } .sp ~ :is(.t, .s1, .num) { flex: none; } /* a two-row tile is 120px: the gap gives way, never the text */
+  ha-card.m { padding-bottom: 10px; } /* a two-row tile is 120px: room between icon and name, with the icon as big as everywhere */
+  /* The glyph, not its 44px target, lines up with the padding. */
+  .info { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 2px 0 0; margin-inline-end: -13px; border-radius: 22px; color: var(--fg2); --mdc-icon-size: 18px; }
+  .sp { flex: 1 1 10px; } .sp ~ :is(.t, .s1, .num) { flex: none; } /* a two-row tile is 120px: the gap gives way, never the text */
   .t { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .t.s { font-size: 15px; }
-  .s1 { margin-top: 2px; font-size: 13px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .s1 { margin-top: 2px; font-size: 13px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .num { font-size: 34px; letter-spacing: -0.04em; line-height: 1.08; font-variant-numeric: tabular-nums; }
   .num small { font-size: 13px; letter-spacing: 0; color: var(--fg2); margin-inline-start: 3px; }
 
@@ -87,7 +89,7 @@ export const card = css`
   .row .tx { flex: 1; }
   .row :is(.t, .s1) { white-space: normal; overflow-wrap: anywhere; } /* a row has no details to fall back on, so it wraps */
   .ctl { position: relative; display: flex; gap: 8px; margin-top: 12px; }
-  .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 20px; background: var(--track); color: var(--fg); --mdc-icon-size: 20px; transition: background-color 150ms ease-out; position: relative; overflow: hidden; }
+  .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 20px; background: var(--track); color: var(--fg); font-weight: 500; --mdc-icon-size: 20px; transition: background-color 150ms ease-out; position: relative; overflow: hidden; }
   .btn.round { flex: none; width: 40px; }
   .btn.is { background: var(--accent); color: var(--_on-accent); }
   .on .btn.is { background: var(--fill); color: var(--on-fill); }
@@ -102,11 +104,11 @@ export const card = css`
   }
 
   /* Row corners share a centre with the card's: 32px radius minus 14px padding. */
-  .li { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 16px 6px 10px; padding-inline: 10px 16px; border-radius: max(8px, calc(var(--_radius) - 14px)); background: var(--_well); overflow: hidden; font-size: 14px; }
+  .li { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 16px; border-radius: max(8px, calc(var(--_radius) - 14px)); background: var(--_well); overflow: hidden; font-size: 14px; }
   :is(.li + .li, li + li) { margin-top: 4px; }
   .li > * { position: relative; }
   .li .n { flex: 1; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .li .v { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .li .v { flex: none; color: var(--_sub); font-variant-numeric: tabular-nums; } .li:is(.red, .orange) .v { color: var(--_ink); font-weight: 500; } /* only what needs you is loud */
   /* The level has its own track beside the name, so a low one never runs under the icon or text. */
   .li > .bar { flex: none; width: 56px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--_ink) 12%, transparent); }
   .li > .bar i { display: block; width: var(--p); min-width: 8px; height: 100%; border-radius: 4px; background: var(--level); }
@@ -116,7 +118,7 @@ export const card = css`
   :host([dark]) .li { --level: var(--accent); }
   @container (max-width: 360px) { .li > .bar { width: 40px; } }
   @container (max-width: 320px) { .li > .bar { display: none; } } /* the name needs the room, and the number says the same */
-  .li .ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; background: var(--_card); --mdc-icon-size: 17px; }
+  .li .ic { flex: none; display: grid; place-items: center; width: 20px; height: 20px; --mdc-icon-size: 20px; }
   button.li:focus-visible { outline-offset: -3px; }
   .more { align-self: stretch; margin-top: 8px; }
   /* Half a small phone: smaller text and padding instead of cut names. */

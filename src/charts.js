@@ -56,17 +56,17 @@ export class MdsGraphCard extends MdsCard {
     const s = this.st();
     if (!s) return this.missing();
     const now = s.entity_id.startsWith("climate.") ? s.attributes.current_temperature : s.state, long = (this._config.hours ?? 24) > 24;
-    const temp = s.attributes.device_class === "temperature" || now !== s.state, f = (v) => (temp ? deg(v) : s.attributes.device_class === "humidity" ? Math.round(v) + "%" : `${(+v).toFixed(1)}${s.attributes.unit_of_measurement ?? ""}`), c = this._config.color ?? (temp ? "var(--_temp)" : "var(--_line)"), name = this.name(s);
+    const temp = s.attributes.device_class === "temperature" || now !== s.state, f = (v) => (temp ? deg(v) : s.attributes.unit_of_measurement === "%" ? Math.round(v) + "%" : `${(+v).toFixed(1)}${s.attributes.unit_of_measurement ?? ""}`), c = this._config.color ?? (temp ? "var(--_temp)" : "var(--_line)"), name = this.name(s);
     const p = this._pts?.length > 1 ? scale(this._pts, W, 104, { pad: PAD }) : [], hi = p.reduce((a, b) => (b.v > a.v ? b : a), p[0]), lo = p.reduce((a, b) => (b.v < a.v ? b : a), p[0]);
     const time = (t) => new Date(t * 1000).toLocaleTimeString(this.hass.language === "en" ? "en-GB" : this.hass.language, { hour: "2-digit", minute: "2-digit" }), day = (t) => new Date(t * 1000).toLocaleDateString(this.hass.language === "en" ? "en-GB" : this.hass.language, { weekday: "short" });
-    const range = p.length ? bounds(this._pts) : [];
+    const range = p.length ? bounds(this._pts) : [], bare = this._config.bare; // set by the popup, whose header already says it
     return html`<ha-card>${this._config.details === false ? nothing : this.hit(`${name}, ${NA.has(s.state) ? "unavailable" : f(now)}${hi ? `, highest ${f(hi.v)}, lowest ${f(lo.v)}` : ""}`, { tap: () => this.details() })}
-      <div class="hd"><span class="chip">${this.icon(s)}</span><div class="tx"><div class="t">${name}</div><div class="s1">Last ${long ? `${Math.round(this._config.hours / 24)} days` : `${this._config.hours ?? 24} hours`}</div></div></div>
-      <div class="num">${NA.has(s.state) ? "–" : f(now)}</div>
+      ${bare === "all" ? nothing : bare ? html`<div class="t s">${name}</div>` : html`<div class="hd"><span class="chip">${this.icon(s)}</span><div class="tx"><div class="t">${name}</div><div class="s1">Last ${long ? `${Math.round(this._config.hours / 24)} days` : `${this._config.hours ?? 24} hours`}</div></div></div>`}
+      ${bare === "all" ? nothing : html`<div class="num">${NA.has(s.state) ? "–" : f(now)}</div>`}
       ${!p.length ? html`<div class="none">${this._pts ? "No readings yet" : "Loading"}</div>` : chart(this, {
         p, h: 104, range, c, f, dots: [{ q: hi }, { q: lo }, { q: p.at(-1), now: true }],
         tip: (q) => `${q === hi ? "Highest, " : q === lo ? "Lowest, " : ""}${f(q.v)} at ${long ? day(q.t) + " " : ""}${time(q.t)}`,
-        ticks: [...[0, 0.25, 0.5, 0.75].map((k) => { const t = p[0].t + (p.at(-1).t - p[0].t) * k; return long ? day(t) : time(Math.round(t / 1800) * 1800); }), "Now"],
+        ticks: [...(this._config.hours === 72 ? [0, 1 / 3, 2 / 3] : [0, 0.25, 0.5, 0.75]).map((k) => { const t = p[0].t + (p.at(-1).t - p[0].t) * k; return long ? day(t) : time(Math.round(t / 1800) * 1800); }), "Now"],
       })}</ha-card>`;
   }
 }
@@ -82,7 +82,7 @@ export class MdsWeatherCard extends MdsCard {
     .chart { margin-top: 22px; } .days { margin-top: 14px; }
     .rain { display: flex; align-items: flex-end; gap: 3px; height: 18px; margin-top: 6px; } .rain i { flex: 1; border-radius: 3px; background: var(--_line); }
     .li .d { flex: 0 0 48px; white-space: nowrap; } .li .lo, .li .hi { flex: 0 0 26px; text-align: end; font-variant-numeric: tabular-nums; } .li .lo { color: var(--_sub); } .li .hi { font-weight: 500; }
-    .rg { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--_ink) 10%, transparent); position: relative; } .rg i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--_temp); }
+    .rg { flex: 1; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--_ink) 12%, transparent); position: relative; } .rg i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--_temp); }
   `];
   static getConfigForm() { return { schema: [{ name: "entity", required: true, selector: { entity: { domain: "weather" } } }, grid({ name: "days", default: 5, selector: { number: { min: 0, max: 7, mode: "box" } } }, { name: "hours", default: 12, selector: { number: { min: 0, max: 24, mode: "box" } } })] }; }
   static getStubConfig(hass) { return { entity: Object.keys(hass.states).find((e) => e.startsWith("weather.")) ?? "weather.home" }; }

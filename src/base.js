@@ -11,7 +11,7 @@ export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1).replaceAll("_", "
 
 /** "5 min ago", in the user's language. */
 export function ago(iso, lang = "en", now = Date.now()) {
-  const s = Math.max(0, (now - new Date(iso)) / 1000), f = new Intl.RelativeTimeFormat(lang, { style: "short" });
+  const s = Math.max(0, (now - new Date(iso)) / 1000), f = new Intl.RelativeTimeFormat(lang === "en" ? "en-GB" : lang, { style: "short" });
   if (!Number.isFinite(s)) return "";
   return s < 3600 ? f.format(-Math.max(1, Math.round(s / 60)), "minute") : s < 86400 ? f.format(-Math.round(s / 3600), "hour") : f.format(-Math.round(s / 86400), "day");
 }

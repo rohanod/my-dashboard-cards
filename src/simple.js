@@ -29,7 +29,7 @@ register("mds-row-card", MdsRowCard, "My Dashboard: Row", "A compact link or sta
 /** Greeting with date, weather and who is home. */
 export class MdsHeaderCard extends MdsCard {
   static styles = [...MdsCard.styles, css`
-    .h { display: flex; align-items: flex-start; gap: 16px; padding: 8px 4px 0; color: var(--_ink); font-family: var(--_font); }
+    .h { display: flex; align-items: flex-start; gap: 16px; padding: 8px 0 0; padding-inline-start: 4px; color: var(--_ink); font-family: var(--_font); }
     .tx { flex: 1; } h1 { margin: 0; font-size: 30px; font-weight: 400; letter-spacing: -0.03em; line-height: 1.15; text-wrap: balance; } p { margin: 6px 0 0; font-size: 14px; letter-spacing: 0; color: var(--_sub); }
     .av { position: relative; width: 48px; height: 48px; border-radius: 24px; background: var(--_card); color: var(--_ink); font-size: 16px; } .av img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; outline: 1px solid rgb(128 128 128 / 0.2); outline-offset: -1px; }
     .av i { position: absolute; inset-inline-end: -1px; bottom: -1px; width: 14px; height: 14px; border-radius: 7px; border: 2px solid var(--primary-background-color, #fff); background: #2f9e6e; }
@@ -52,8 +52,7 @@ register("mds-header-card", MdsHeaderCard, "My Dashboard: Header", "Greeting, da
 
 const RUN = { printing: ["Printing", "green"], running: ["Running", "green"], on: ["Running", "green"], finish: ["Finished", "green"], finished: ["Finished", "green"], pause: ["Paused", "yellow"], paused: ["Paused", "yellow"], prepare: ["Preparing", "yellow"], preparing: ["Preparing", "yellow"], slicing: ["Preparing", "yellow"], failed: ["Failed", "red"], error: ["Failed", "red"] };
 /**
- * A job with an end: 3D printer, dryer, dishwasher. The card itself is the progress bar: a deeper tone of its own
- * colour fills in behind the text. It shrinks to one row while nothing runs. Pause, resume and stop take button entities.
+ * A job with an end: 3D printer, dryer, dishwasher. It shrinks to one row while nothing runs. Pause, resume and stop take button entities.
  */
 export class MdsProgressCard extends MdsCard {
   static styles = [...MdsCard.styles, css`
@@ -63,16 +62,16 @@ export class MdsProgressCard extends MdsCard {
     .prog .b::after { content: ""; position: absolute; top: 5px; inset-inline-end: 5px; width: 4px; height: 4px; border-radius: 2px; background: var(--ink-on); } .prog.full { gap: 0; } .prog.full .b { display: none; }
     .hd { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: center; }
     .art { position: relative; width: clamp(80px, 26cqi, 132px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: var(--soft); } .art img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain; } .art .dim { filter: grayscale(1); opacity: 0.3; } .art img + img { clip-path: inset(calc(100% - var(--p)) 0 0 0); }
-    .tag { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 12px 3px 9px; border-radius: 15px; background: var(--soft); font-size: 13px; font-weight: 500; --mdc-icon-size: 17px; }
-    .job { margin-top: 8px; font-size: clamp(20px, 6cqi, 28px); font-weight: 500; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; text-wrap: balance; }
+    .tag { font-size: 13px; font-weight: 500; }
+    .job { margin-top: 2px; font-size: clamp(20px, 6cqi, 28px); font-weight: 500; line-height: 1.2; letter-spacing: -0.015em; overflow-wrap: anywhere; text-wrap: balance; }
     .hd > .tx:only-child { grid-column: 1 / -1; }
     .vals { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; margin-top: 14px; font-variant-numeric: tabular-nums; }
     .pct { font-size: clamp(40px, 14cqi, 60px); font-weight: 500; line-height: 0.98; letter-spacing: -0.045em; } .left { font-size: 18px; font-weight: 500; }
     .minor { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin-top: 10px; color: var(--fg2); font-size: 14px; font-variant-numeric: tabular-nums; }
-    .big .ctl { margin-top: 16px; } .big .btn { height: 52px; border-radius: 26px; font-size: 15px; font-weight: 500; background: var(--soft); } .big .btn.main { flex-grow: 1.6; background: var(--ink-on); color: var(--accent); }
+    .big .ctl { margin-top: 16px; } .big .btn { height: 52px; border-radius: 26px; font-size: 15px; background: var(--soft); } .big .btn.main { flex-grow: 1.6; background: var(--ink-on); color: var(--accent); }
     .big .btn:not(:disabled):active { border-radius: 16px; }
     dialog { width: min(400px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 32px; background: var(--_card); color: var(--_ink); font: 400 16px/1.5 var(--_font); overscroll-behavior: contain; } dialog::backdrop { background: rgb(0 0 0 / 0.5); }
-    dialog h2 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.25; } dialog p { margin: 8px 0 24px; color: var(--_sub); } dialog div { display: flex; flex-wrap: wrap; gap: 8px; } dialog .btn { flex: 1 1 140px; height: 52px; border-radius: 26px; background: var(--_well); color: var(--_ink); font-size: 15px; font-weight: 500; } dialog .btn.stop { background: var(--accent); color: var(--_on-accent); }
+    dialog h2 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.25; } dialog p { margin: 8px 0 24px; color: var(--_sub); } dialog div { display: flex; flex-wrap: wrap; gap: 8px; } dialog .btn { flex: 1 1 140px; height: 52px; border-radius: 26px; background: var(--_well); color: var(--_ink); font-size: 15px; } dialog .btn.stop { background: var(--accent); color: var(--_on-accent); }
     @media (prefers-reduced-motion: no-preference) { .prog .a { transition: width 800ms cubic-bezier(0.2, 0, 0, 1); } }
     @media (forced-colors: active) { .prog .a { background: Highlight; forced-color-adjust: none; } .prog .b { border: 1px solid CanvasText; } }
   `];
@@ -97,7 +96,7 @@ export class MdsProgressCard extends MdsCard {
     const job = val(c.job)?.state ?? name, layer = active && val(c.layer) && val(c.layers) ? `Layer ${val(c.layer).state} of ${val(c.layers).state}` : "", img = val(c.image)?.attributes.entity_picture, p = Math.round(pct ?? 0), next = paused ? c.resume : c.pause;
     return html`<ha-card class="big ${c.accent ?? tone}">
       ${this.hit(`${name}, ${word}, ${job}${pct === null ? "" : `, ${p}%`}${time ? `, ${time} left` : ""}`, { tap: () => this.details() })}
-      <div class="hd">${img ? html`<div class="art" style="--p:${pct === null ? 100 : p}%"><img class="dim" src=${img} alt=""><img src=${img} alt=""></div>` : nothing}<div class="tx"><span class="tag"><ha-icon .icon=${c.icon ?? "mdi:progress-clock"} aria-hidden="true"></ha-icon>${word}</span><div class="job">${job}</div></div></div>
+      <div class="hd">${img ? html`<div class="art" style="--p:${pct === null ? 100 : p}%"><img class="dim" src=${img} alt=""><img src=${img} alt=""></div>` : nothing}<div class="tx"><span class="tag">${word}</span><div class="job">${job}</div></div></div>
       ${pct === null && !time ? nothing : html`<div class="vals"><span class="pct">${pct === null ? time : p + "%"}</span>${pct !== null && time ? html`<span class="left">${time} left</span>` : nothing}</div>`}
       ${pct === null ? nothing : html`<div class="prog ${p >= 100 ? "full" : ""}" style="--v:${p / 100}" aria-hidden="true"><i class="a"></i><i class="b"></i></div>`}
       ${layer || ends ? html`<div class="minor"><span>${layer}</span><span>${ends}</span></div>` : nothing}

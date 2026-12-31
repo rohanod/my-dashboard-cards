@@ -3,11 +3,11 @@ import { MdsCard, NA, num, cap, register, grid } from "./base.js";
 
 const ALERT = new Set(["smoke", "gas", "carbon_monoxide", "moisture", "tamper", "safety", "problem"]);
 const KINDS = {
-  batteries: { title: "Batteries", icon: "mdi:battery", empty: ["No batteries", "Nothing reports a battery level"] },
-  updates: { title: "Updates", icon: "mdi:update", empty: ["Everything up to date", "No updates waiting"] },
-  alerts: { title: "Alerts", icon: "mdi:alert-circle-outline", empty: ["All good", "Nothing needs attention"] },
-  offline: { title: "Offline", icon: "mdi:lan-disconnect", empty: ["All online", "Every device is reachable"] },
-  todo: { title: "To do", icon: "mdi:bell-outline", empty: ["All done", "Nothing to do"] },
+  batteries: { title: "Batteries", icon: "mdi:battery", empty: ["No batteries"] },
+  updates: { title: "Updates", icon: "mdi:update", empty: ["No updates"] },
+  alerts: { title: "Alerts", icon: "mdi:alert-circle-outline", empty: ["No alerts"] },
+  offline: { title: "Offline", icon: "mdi:lan-disconnect", empty: ["All devices online"] },
+  todo: { title: "To do", icon: "mdi:bell-outline", empty: ["No reminders"] },
 };
 
 /** One list card for batteries, updates, alerts, offline devices and to-do lists. With nothing to show it becomes one quiet row. */
@@ -76,11 +76,11 @@ export class MdsListCard extends MdsCard {
   render() {
     const c = this._config, k = KINDS[c.kind], items = this._items ?? [], bad = items.filter((i) => i.bad).length, late = items.filter((i) => i.late).length;
     if (!items.length) return this.row({ icon: c.kind === "updates" || c.kind === "alerts" ? "mdi:check" : k.icon, title: c.empty_title ?? k.empty[0], sub: c.empty_text ?? k.empty[1] });
-    const n = items.length, one = (w) => `${n} ${n === 1 ? w : w + "s"}`, max = c.max ?? 5, list = this._all ? items : items.slice(0, max);
-    const [title, sub] = { batteries: bad ? [`${bad} low ${bad === 1 ? "battery" : "batteries"}`, `${one("device")}, lowest first`] : ["Batteries", `All above ${c.low ?? 20}%`], updates: [one("update"), "Ready to install"], alerts: [one("alert"), "Needs attention"], offline: [`${n} offline`, "Check power and network"], todo: [one("reminder"), late ? `${late} overdue` : "None overdue"] }[c.kind];
+    const n = items.length, one = (w) => `${n} ${n === 1 ? w : w + "s"}`, cut = c.max ?? 5, max = n === cut + 1 ? n : cut, list = this._all ? items : items.slice(0, max);
+    const [title, sub] = { batteries: bad ? [`${bad} low ${bad === 1 ? "battery" : "batteries"}`, one("device")] : ["Batteries", `All above ${c.low ?? 20}%`], updates: [one("update")], alerts: [one("alert")], offline: [`${n} offline`], todo: [one("reminder"), late ? `${late} overdue` : ""] }[c.kind];
     const cls = bad || c.kind === "offline" ? "live red" : c.kind === "alerts" ? "live orange" : late ? "live orange" : c.kind === "updates" ? "live green" : "green";
-    return html`<ha-card class=${cls}><div class="hd"><span class="chip"><ha-icon .icon=${bad && c.kind === "batteries" ? "mdi:battery-alert-variant-outline" : k.icon} aria-hidden="true"></ha-icon></span><div class="tx"><div class="t">${c.title ?? title}</div><div class="s1">${sub}</div></div></div>
-      <ul>${list.map((i) => html`<li><button class="li ${i.accent ?? (i.bad ? "red" : i.late ? "orange" : "green")}" @click=${() => c.kind === "todo" ? this.details(c.entity, { items, name: c.title ?? "Reminders", icon: k.icon }) : this.details(i.id)}><span class="ic">${i.icon ? html`<ha-icon .icon=${i.icon} aria-hidden="true"></ha-icon>` : html`<ha-state-icon .hass=${this.hass} .stateObj=${this.st(i.id)} aria-hidden="true"></ha-state-icon>`}</span><span class="n">${i.name}</span>${i.pct != null ? html`<span class="bar" style="--p:${i.pct}%"><i></i></span>` : nothing}<span class="v">${i.value}</span></button></li>`)}</ul>
+    return html`<ha-card class=${cls}><div class="hd"><span class="chip"><ha-icon .icon=${bad && c.kind === "batteries" ? "mdi:battery-alert-variant-outline" : k.icon} aria-hidden="true"></ha-icon></span><div class="tx"><div class="t">${c.title ?? title}</div>${sub ? html`<div class="s1">${sub}</div>` : nothing}</div></div>
+      <ul>${list.map((i) => html`<li><button class="li ${i.accent ?? (i.bad ? "red" : i.late ? "orange" : "green")}" @click=${() => c.kind === "todo" ? this.details(c.entity, { items, name: c.title ?? "Reminders", icon: k.icon }) : this.details(i.id)}>${["batteries", "updates", "todo"].includes(c.kind) ? nothing : html`<span class="ic">${i.icon ? html`<ha-icon .icon=${i.icon} aria-hidden="true"></ha-icon>` : html`<ha-state-icon .hass=${this.hass} .stateObj=${this.st(i.id)} aria-hidden="true"></ha-state-icon>`}</span>`}<span class="n">${i.name}</span>${i.pct != null ? html`<span class="bar" style="--p:${i.pct}%"><i></i></span>` : nothing}<span class="v">${i.value}</span></button></li>`)}</ul>
       ${n > max ? html`<button class="btn more" aria-expanded=${String(!!this._all)} style="flex:none" @click=${() => { this._all = !this._all; }}>${this._all ? "Show less" : `Show ${n - max} more`}</button>` : nothing}</ha-card>`;
   }
 }

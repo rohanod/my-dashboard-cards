@@ -14,7 +14,8 @@ const HOLD = 700; // ms to unlock
 export class MdsTileCard extends MdsCard {
   static properties = { ...MdsCard.properties, _pts: { state: true }, _target: { state: true }, _ask: { state: true }, _busy: { state: true } };
   static styles = [...MdsCard.styles, css`
-    .art { position: absolute; inset: -24px; background-size: cover; background-position: center; filter: blur(24px); opacity: 0.45; }
+    .art { position: absolute; inset: -24px; background-size: cover; background-position: center; filter: blur(24px); opacity: 0.25; z-index: -1; }
+    ha-card:has(> .art) { isolation: isolate; --track: color-mix(in srgb, var(--_ink) 16%, transparent); --fg2: color-mix(in srgb, var(--_ink) 80%, var(--_card)); } /* text stays readable on any cover */
     .slides .hit { touch-action: pan-y; }
     .read { display: flex; align-items: center; gap: 8px; } .read .tx { flex: 1; } .read .num { font-size: 28px; } .read .s1 { margin: 0; display: flex; align-items: center; gap: 3px; --mdc-icon-size: 15px; }
     .spark { direction: ltr; flex: 1; display: grid; grid-template: minmax(0, 1fr) 16px / minmax(0, 1fr) auto; gap: 4px 6px; margin-top: 10px; min-height: 60px; color: var(--fg2); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
@@ -28,8 +29,10 @@ export class MdsTileCard extends MdsCard {
     .step { display: flex; align-items: center; justify-content: space-between; flex: 1; height: 40px; border-radius: 20px; background: var(--track); }
     .step .v span { display: block; } .step .v { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .step .btn, .step .btn:not(.round):not(:disabled):active { flex: none; width: 48px; background: none; scale: none; }
+    .step .btn { justify-content: flex-start; padding-inline: 4px; } .step .v + .btn { justify-content: flex-end; } /* same gap all round */
+    @container (max-width: 156px) { .step .btn, .step .btn:not(.round):not(:disabled):active { width: 34px; padding-inline: 2px; } } /* leaves room for the number */
     .step .btn:not(:disabled):active ha-icon { background: color-mix(in srgb, var(--_ink) 16%, var(--_card)); }
-    .step .btn ha-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; background: var(--_card); --mdc-icon-size: 18px; }
+    .step .btn ha-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; background: var(--_card); --mdc-icon-size: 18px; }
     .lock i { position: absolute; inset: 0; background: color-mix(in srgb, var(--fg) 22%, transparent); border-radius: inherit; translate: -100%; }
     .lock span { position: relative; }
     .lock:dir(rtl) i { translate: 100%; }
@@ -85,15 +88,16 @@ export class MdsTileCard extends MdsCard {
     const chip = keyed(look, html`<span class="pic ${this._pop ? "pop" : ""}">${this.icon(s, k.icon)}</span>`);
     if (this.#chart && c.controls !== false && !na) return html`<ha-card class=${c.accent ?? k.accent ?? "blue"}>${this.hit(`${name}, ${k.value}${k.unit ?? ""}, ${k.sub}`, { tap, hold })}
       <div class="read"><span class="chip s">${chip}</span><div class="tx"><div class="num">${k.value}${k.unit ? html`<small>${k.unit}</small>` : nothing}</div><div class="s1">${k.hum ? html`<ha-icon icon="mdi:water-percent" aria-hidden="true"></ha-icon>${k.hum}` : k.sub}</div></div></div>${this.#spark()}</ha-card>`;
+    const mid = control === nothing && !na ? "m" : "";
     // Drag sideways anywhere on the card. It moves the slider, or the target of a thermostat.
     const slides = c.slide === false ? false : ["light", "fan", "humidifier"].includes(d) ? control !== nothing : d === "climate" && control !== nothing && s.state !== "off";
     const drag = (e) => { if (!slides || !e.target.classList.contains("hit")) return; if (d === "climate") this.#turn(e, s); else this.renderRoot.querySelector("mds-slider")?.follow(e, () => this._p.h.skip()); };
-    return html`<ha-card @pointerdown=${drag} class="${slides ? "slides" : ""} ${k.cls} ${c.accent ?? k.accent ?? "blue"} ${na ? "off-line" : ""}">
+    return html`<ha-card @pointerdown=${drag} class="${slides ? "slides" : ""} ${mid} ${k.cls} ${c.accent ?? k.accent ?? "blue"} ${na ? "off-line" : ""}">
       ${k.art ? html`<div class="art" style=${`background-image:url("${k.art.replaceAll('"', "%22")}")`}></div>` : nothing}
       ${this.hit(`${name}, ${value ? k.value + ", " : ""}${k.sub ?? ""}`, { tap, hold, pressed: SWITCHED.has(d) ? String(k.cls === "on") : undefined })}
-      <div class="top">${k.cls === "on" || SWITCHED.has(d) ? html`<button class="chip chipbtn" aria-label="Details of ${name}" @click=${() => this.details()}>${chip}</button>` : html`<span class="chip">${chip}</span>`}${this.info(c.entity, name)}</div>
+      <div class="top">${k.cls === "on" || SWITCHED.has(d) ? html`<button class="chip chipbtn" aria-label="Details of ${name}" @click=${() => this.details()}>${chip}</button>` : html`<span class="chip">${chip}</span>`}${k.tap || c.tap_action ? this.info(c.entity, name) : nothing}</div>
       <div class="sp"></div>
-      ${value ? html`<div class="num">${k.value}${k.unit ? html`<small>${k.unit}</small>` : nothing}</div><div class="s1">${k.sub}</div>` : html`<div class="t">${name}</div><div class="s1">${k.sub}</div>`}
+      ${value ? html`<div class="num">${k.value}${k.unit ? html`<small>${k.unit}</small>` : nothing}</div><div class="s1">${k.sub}</div>` : html`<div class="t">${name}</div>${d.endsWith("select") && control !== nothing ? nothing : html`<div class="s1">${k.sub}</div>`}`}
       ${control}</ha-card>`;
   }
 

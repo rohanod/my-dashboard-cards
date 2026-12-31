@@ -123,7 +123,7 @@ export class MdsRoomCard extends MdsCard {
   render() {
     const c = this._config, s = this.st();
     if (!s) return this.missing();
-    const na = NA.has(s.state), on = s.state === "on", ids = c.lights ?? s.attributes.entity_id ?? [], n = ids.filter((i) => this.st(i)?.state === "on").length, level = s.attributes.brightness != null ? this.#level + "%" : ""; // no members known: only the level
+    const na = NA.has(s.state), on = s.state === "on", ids = c.lights ?? [], n = ids.filter((i) => this.st(i)?.state === "on").length, level = s.attributes.brightness != null ? this.#level + "%" : ""; // no members known: only the level
     const cl = this.st(c.climate), a = cl?.attributes, target = num(a?.temperature), heat = a?.hvac_action ? a.hvac_action === "heating" : cl?.state === "heat" && a.current_temperature < target;
     const sub = na ? "Unavailable" : !on ? "Lights off" : n ? `${n} ${n === 1 ? "light" : "lights"} on${level && ` · ${level}`}` : level || "On", name = this.name(s), g = this._g;
     const tl = cl ? `, ${deg(a.current_temperature)}${target !== null ? `, ${heat ? "heating to" : "target"} ${deg(target)}` : ""}` : "";

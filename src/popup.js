@@ -1,7 +1,7 @@
 import { html, css, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { MdsTileCard } from "./tile.js";
-import { MdsCard, NA, ago, domain, num, deg, cap } from "./base.js";
+import { MdsCard, NA, ago, domain, num, cap } from "./base.js";
 import { changes, kelvin, preset } from "./data.js";
 import "./charts.js";
 import "./wheel.js";
@@ -27,10 +27,11 @@ export class MdsPopup extends MdsTileCard {
     header { display: flex; align-items: center; gap: 12px; } header .tx { flex: 1; } header .s1 { white-space: normal; }
     h2 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; outline: none; }
     h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--_sub); }
-    .sheet .ctl { margin: 0; } .sheet .info { width: 48px; height: 48px; margin: 0; background: var(--_well); --mdc-icon-size: 20px; }
+    .sheet .ctl { margin: 0; } .sheet .info { width: 48px; height: 48px; margin: 0; border-radius: 24px; background: var(--_well); color: var(--fg); --mdc-icon-size: 20px; }
     .sheet mds-slider { --slide: var(--accent); --dot: var(--_on-accent); }
-    .sheet .btn { min-height: 48px; border-radius: 24px; font-size: 14px; font-weight: 500; } .sheet .btn:not(:disabled):active { border-radius: 16px; }
-    .sheet .step { height: 48px; border-radius: 24px; } .sheet .step .btn ha-icon { width: 36px; height: 36px; border-radius: 18px; }
+    .sheet .btn { min-height: 48px; border-radius: 24px; font-size: 14px; } .sheet .btn:not(:disabled):active { border-radius: 16px; }
+    .sheet > .btn { background: none; color: var(--_sub); } /* More info: a way out, not a control */
+    .sheet .step { height: 48px; border-radius: 24px; } .sheet .step .btn { padding-inline: 6px; } .sheet .step .btn ha-icon { width: 36px; height: 36px; border-radius: 18px; }
     .light { display: grid; justify-items: center; gap: 20px; } .light .num { font-size: 44px; }
     .stage { width: 132px; height: min(280px, 38dvh); } .stage.round { width: min(280px, 38dvh); }
     /* The level is filled with the colour the lamp gives; warmth is the scale itself, so only its handle moves. */
@@ -92,9 +93,9 @@ export class MdsPopup extends MdsTileCard {
   render() {
     const c = this._config, s = this.st(), d = domain(c.entity), na = !s || NA.has(s.state), name = this.name(s), k = s ? this.look(s, d, na) : { cls: "", sub: "Not found" };
     return html`<dialog class=${c.accent ?? k.accent ?? "blue"} aria-labelledby="h" @close=${this.#closed} @click=${(e) => { if (e.target === e.currentTarget) this.#close(); }}><div class="sheet ${k.cls ? "live" : ""}">
-      <header><span class="chip">${this.icon(s, k.icon)}</span><div class="tx"><h2 id="h" tabindex="-1" autofocus>${name}</h2><div class="s1">${c.items ? `${c.items.length} open` : k.value !== undefined ? this.text(s) : d === "light" && !na ? ago(s.last_changed, this.hass.language) : k.sub}</div></div><button class="info" aria-label="Close" @click=${this.#close}><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></header>
+      <header><span class="chip">${this.icon(s, k.icon)}</span><div class="tx"><h2 id="h" tabindex="-1" autofocus>${name}</h2><div class="s1">${c.items ? `${c.items.length} open` : k.value !== undefined ? this.text(s).replace(/\s*°C$/, "°") : d === "light" && !na ? `${this.text(s)} · ${ago(s.last_changed, this.hass.language)}` : k.sub}</div></div><button class="info" aria-label="Close" @click=${this.#close}><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></header>
       ${na ? nothing : this.#body(s, d, name)}
-      <button class="btn" @click=${() => this.#native()}>More info<ha-icon icon="mdi:open-in-new" aria-hidden="true"></ha-icon></button></div></dialog>`;
+      <button class="btn" @click=${() => this.#native()}>More info</button></div></dialog>`;
   }
 
   #body(s, d, name) {
@@ -111,7 +112,7 @@ export class MdsPopup extends MdsTileCard {
       ${d === "humidifier" && this.speed ? html`<section><h3>Fan speed</h3>${this.choices(this.speed, "Fan speed", s.state === "off")}</section>` : nothing}
       ${d === "media_player" && a.supported_features & 4 ? html`<section><h3>Volume</h3><mds-slider label="Volume of ${name}" .value=${Math.round((a.volume_level ?? 0) * 100)} @set=${(e) => this.call(id, "volume_set", { volume_level: e.detail.value / 100 })}></mds-slider></section>` : nothing}
       ${d === "climate" ? html`<section><h3>Target temperature</h3>${this.control(s, d, name)}</section>${this.#graphs([id])}` : nothing}
-      ${d === "weather" ? this.#facts([["Feels like", num(a.apparent_temperature) !== null && deg(a.apparent_temperature)], ["Humidity", a.humidity != null && a.humidity + "%"], ["Wind", a.wind_speed != null && `${a.wind_speed} ${a.wind_speed_unit ?? ""}`], ["Pressure", a.pressure != null && `${a.pressure} ${a.pressure_unit ?? ""}`], ["UV index", a.uv_index]]) : nothing}
+      ${d === "weather" ? this.#facts([["Feels like", num(a.apparent_temperature) !== null && Math.round(a.apparent_temperature) + "°"], ["Humidity", a.humidity != null && a.humidity + "%"], ["Wind", a.wind_speed != null && `${Math.round(a.wind_speed)} ${a.wind_speed_unit ?? ""}`], ["Pressure", a.pressure != null && `${a.pressure} ${a.pressure_unit ?? ""}`], ["UV index", a.uv_index]]) : nothing}
       ${d === "update" ? this.#facts([["Installed", a.installed_version], ["Available", a.latest_version], ["Notes", a.release_summary]]) : nothing}
       ${this._log?.length ? html`<section><h3>Last changes</h3>${this.#facts(this._log.map((x) => [this.#when(x.t), this.hass.formatEntityState?.(s, x.s) ?? cap(x.s)]))}</section>` : nothing}`;
   }
@@ -122,7 +123,7 @@ export class MdsPopup extends MdsTileCard {
   }
   #graphs(ids) {
     return html`<section><div class="ctl grp" role="group" aria-label="Period" style="margin-bottom:8px">${RANGES.map(([h, l]) => html`<button class="btn ${h === this._hours ? "is" : ""}" aria-pressed=${String(h === this._hours)} @click=${() => { this._hours = h; }}>${l}</button>`)}</div>
-      <div class="graphs">${ids.map((id) => { const dc = domain(id) === "climate" ? "temperature" : this.st(id).attributes.device_class; return keyed(id + this._hours, html`<mds-graph-card .hass=${this.hass} .conf=${{ entity: id, hours: this._hours, details: false, name: dc ? cap(dc) : this.name(this.st(id)) }}></mds-graph-card>`); })}</div></section>`;
+      <div class="graphs">${ids.map((id) => { const dc = domain(id) === "climate" ? "temperature" : this.st(id).attributes.device_class; return keyed(id + this._hours, html`<mds-graph-card .hass=${this.hass} .conf=${{ entity: id, hours: this._hours, details: false, bare: ids.length === 1 ? "all" : "title", name: dc ? cap(dc) : this.name(this.st(id)) }}></mds-graph-card>`); })}</div></section>`;
   }
   /** Like Home Assistant's own light panel: one control for the whole lamp or group, with a tab for level, colour and warmth. */
   #light(s, name) {
